@@ -1,18 +1,20 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
-import { EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
+import { RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
-import type { AppRoute } from '../types/editorial';
+import type { AppRoute, Article } from '../types/editorial';
 import { routeToPath } from '../utils/routes';
 import { LibraryPlateGraphic } from '../components/Icons';
 import { ResilientImage } from '../components/ResilientImage';
 
 interface RubriquesIndexViewProps {
+  articles: Article[];
   onNavigate: (route: AppRoute) => void;
   imageOverrides: Record<string, string>;
 }
 
 export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
+  articles,
   onNavigate,
   imageOverrides,
 }) => {
@@ -39,7 +41,9 @@ export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
 
       <div className="divide-y divide-[#E8DCC4]">
         {RUBRIQUES.map((rub) => {
-          const count = EXAMPLE_ARTICLES.filter((a) => a.rubrique === rub.slug).length;
+          const matching = articles.filter((a) => a.rubrique === rub.slug);
+          const count = matching.length;
+          const allExamples = count > 0 && matching.every((a) => a.isExample);
           const target: AppRoute = { view: 'rubrique', slug: rub.slug };
           const overridden = Boolean(imageOverrides[`rubrique-${rub.slug}`]);
           return (
@@ -76,7 +80,11 @@ export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
                   <span className="font-semibold tabular-nums text-[#7F631F]">{rub.number}</span>
                   <span aria-hidden="true">·</span>
                   <span>
-                    {count} {count > 1 ? 'exemples publiés' : 'exemple publié'}
+                    {count === 0
+                      ? 'Aucun article publié'
+                      : allExamples
+                        ? `${count} ${count > 1 ? 'exemples publiés' : 'exemple publié'}`
+                        : `${count} ${count > 1 ? 'articles publiés' : 'article publié'}`}
                   </span>
                 </div>
 

@@ -170,8 +170,8 @@ export const BaobabSeedScene: React.FC<BaobabSeedSceneProps> = ({
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 60);
-    camera.position.set(0.15, 2.25, 7.6);
-    camera.lookAt(0, 1.55, 0);
+    camera.position.set(0.15, 2.4, 9);
+    camera.lookAt(0, 1.7, 0);
 
     // Balanced warm/cool dawn lighting rig
     const hemiLight = new THREE.HemisphereLight(0xfaf7f0, 0x2f3b2f, 0.9);

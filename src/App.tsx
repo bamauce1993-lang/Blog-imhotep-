@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { EXAMPLE_ARTICLES, RUBRIQUES } from './data/editorialContent';
 import { fr } from './i18n/fr';
-import type { AppRoute, LocalAudioTrack } from './types/editorial';
+import { fetchPublishedArticles } from './lib/articlesService';
+import type { AppRoute, Article, LocalAudioTrack } from './types/editorial';
 import { pathToRoute, routeToPath } from './utils/routes';
 import { loadBookmarks, saveBookmarks } from './utils/storage';
 import { Header } from './components/Header';
@@ -18,15 +19,34 @@ import { AudioPreviewView } from './views/AudioPreviewView';
 import { CerclePreviewView } from './views/CerclePreviewView';
 import { BookmarksView } from './views/BookmarksView';
 import { CharterView } from './views/CharterView';
+import { AdminView } from './views/AdminView';
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined' ? pathToRoute(window.location.pathname) : { view: 'home' }
   );
+  const [articles, setArticles] = useState<Article[]>(EXAMPLE_ARTICLES);
   const [searchOpen, setSearchOpen] = useState(false);
   const [bookmarks, setBookmarks] = useState<string[]>(() => loadBookmarks());
   const [activeAudio, setActiveAudio] = useState<LocalAudioTrack | null>(null);
   const [imageOverrides, setImageOverrides] = useState<Record<string, string>>({});
+
+  const reloadPublishedArticles = useCallback(async () => {
+    try {
+      const published = await fetchPublishedArticles();
+      if (published.length > 0) {
+        setArticles(published);
+      } else {
+        setArticles(EXAMPLE_ARTICLES);
+      }
+    } catch {
+      setArticles(EXAMPLE_ARTICLES);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reloadPublishedArticles();
+  }, [reloadPublishedArticles]);
 
   useEffect(() => {
     const onPopState = () => setRoute(pathToRoute(window.location.pathname));
@@ -49,7 +69,7 @@ export default function App() {
         pageDesc = r.description;
       }
     } else if (route.view === 'article') {
-      const a = EXAMPLE_ARTICLES.find((x) => x.slug === route.slug);
+      const a = articles.find((x) => x.slug === route.slug);
       if (a) {
         pageTitle = `${a.title} — ${fr.site.name}`;
         pageDesc = a.subtitle;
@@ -66,6 +86,8 @@ export default function App() {
       pageTitle = `Mes favoris — ${fr.site.name}`;
     } else if (route.view === 'charte') {
       pageTitle = `Charte & confidentialité — ${fr.site.name}`;
+    } else if (route.view === 'admin') {
+      pageTitle = `Administration — ${fr.site.name}`;
     } else if (route.view === 'not-found') {
       pageTitle = `Page introuvable — ${fr.site.name}`;
     }
@@ -73,7 +95,7 @@ export default function App() {
     document.title = pageTitle;
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) metaDesc.setAttribute('content', pageDesc);
-  }, [route]);
+  }, [route, articles]);
 
   const navigate = (next: AppRoute) => {
     const targetPath = routeToPath(next);
@@ -114,6 +136,7 @@ export default function App() {
       <main className={`flex-1 ${activeAudio ? 'pb-20' : ''}`}>
         {route.view === 'home' && (
           <HomeView
+            articles={articles}
             onNavigate={navigate}
             bookmarks={bookmarks}
             onToggleBookmark={toggleBookmark}
@@ -123,11 +146,16 @@ export default function App() {
         )}
 
         {route.view === 'rubriques' && (
-          <RubriquesIndexView onNavigate={navigate} imageOverrides={imageOverrides} />
+          <RubriquesIndexView
+            articles={articles}
+            onNavigate={navigate}
+            imageOverrides={imageOverrides}
+          />
         )}
 
         {route.view === 'rubrique' && (
           <RubriqueView
+            articles={articles}
             slug={route.slug}
             onNavigate={navigate}
             bookmarks={bookmarks}
@@ -139,6 +167,7 @@ export default function App() {
 
         {route.view === 'article' && (
           <ArticleView
+            articles={articles}
             slug={route.slug}
             onNavigate={navigate}
             bookmarks={bookmarks}
@@ -163,6 +192,7 @@ export default function App() {
 
         {route.view === 'favoris' && (
           <BookmarksView
+            articles={articles}
             bookmarks={bookmarks}
             onToggleBookmark={toggleBookmark}
             onNavigate={navigate}
@@ -170,6 +200,15 @@ export default function App() {
         )}
 
         {route.view === 'charte' && <CharterView />}
+
+        {route.view === 'admin' && (
+          <AdminView
+            onNavigate={navigate}
+            onArticlesChanged={() => {
+              void reloadPublishedArticles();
+            }}
+          />
+        )}
 
         {route.view === 'not-found' && (
           <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 text-center space-y-6">
@@ -204,6 +243,7 @@ export default function App() {
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         onNavigate={navigate}
+        articles={articles}
       />
 
       <AudioPlayerBar track={activeAudio} onClose={() => setActiveAudio(null)} />

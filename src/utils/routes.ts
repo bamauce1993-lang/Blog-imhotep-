@@ -21,6 +21,8 @@ export function routeToPath(route: AppRoute): string {
       return '/favoris';
     case 'charte':
       return '/charte';
+    case 'admin':
+      return '/admin';
     case 'not-found':
       return window.location.pathname || '/';
   }
@@ -47,6 +49,7 @@ export function pathToRoute(pathname: string): AppRoute {
   if (parts[0] === 'cercle' && parts.length === 1) return { view: 'cercle' };
   if (parts[0] === 'favoris' && parts.length === 1) return { view: 'favoris' };
   if (parts[0] === 'charte' && parts.length === 1) return { view: 'charte' };
+  if (parts[0] === 'admin' && parts.length === 1) return { view: 'admin' };
   return { view: 'not-found', kind: 'page' };
 }
 

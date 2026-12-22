@@ -2,12 +2,11 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bookmark, Headphones, ImagePlus, Mail, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   AUDIO_SUBCATEGORIES,
-  EXAMPLE_ARTICLES,
   HERO_IMAGE,
   RUBRIQUES,
 } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
-import type { AppRoute } from '../types/editorial';
+import type { AppRoute, Article } from '../types/editorial';
 import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
@@ -21,6 +20,7 @@ interface NetworkInformationLike {
 }
 
 interface HomeViewProps {
+  articles: Article[];
   onNavigate: (route: AppRoute) => void;
   bookmarks: string[];
   onToggleBookmark: (articleId: string) => void;
@@ -29,19 +29,23 @@ interface HomeViewProps {
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
+  articles,
   onNavigate,
   bookmarks,
   onToggleBookmark,
   imageOverrides,
   onOverrideImage,
 }) => {
-  const leadArticle = EXAMPLE_ARTICLES[0];
-  const secondaryArticles = EXAMPLE_ARTICLES.slice(1, 3);
-  const archiveArticles = EXAMPLE_ARTICLES.slice(3);
+  const leadArticle = articles[0];
+  const secondaryArticles = articles.slice(1, 3);
+  const archiveArticles = articles.slice(3);
+  const hasAnyExample = articles.some((a) => a.isExample);
   const heroSrc = imageOverrides['hero'] || HERO_IMAGE;
 
   const heroRef = useRef<HTMLElement>(null);
   const [sceneAllowed, setSceneAllowed] = useState(false);
+  const [blockedByPrefs, setBlockedByPrefs] = useState(false);
+  const [webglFailed, setWebglFailed] = useState(false);
   const [sceneRequested, setSceneRequested] = useState(false);
   const [sceneVisible, setSceneVisible] = useState(true);
   const [scenePaused, setScenePaused] = useState(false);
@@ -55,10 +59,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const saveData = Boolean(navConn?.saveData);
 
     if (reducedMotion || saveData) {
+      setBlockedByPrefs(true);
       setSceneAllowed(false);
       return;
     }
 
+    setBlockedByPrefs(false);
     setSceneAllowed(true);
     const schedule = () => setSceneRequested(true);
     if (typeof window.requestIdleCallback === 'function') {
@@ -184,9 +190,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             )}
           </div>
 
-          {/* Colonne dédiée à la scène 3D contemplative (n'entrave jamais le défilement mobile) */}
-          <div className="lg:col-span-5 flex flex-col items-center gap-3">
-            <div className="relative w-full max-w-[440px] lg:max-w-none h-[260px] sm:h-[320px] lg:h-[400px] border border-[#E8DCC4]/20 bg-[#152A1D]/55 overflow-hidden">
+          {/* Colonne dédiée à la scène 3D contemplative (en haut sur mobile, 230px) */}
+          <div className="order-first lg:order-none lg:col-span-5 flex flex-col items-center gap-3">
+            <div className="relative w-full max-w-[440px] lg:max-w-none h-[230px] sm:h-[320px] lg:h-[400px] border border-[#E8DCC4]/20 bg-[#152A1D]/55 overflow-hidden">
               {!sceneReady && (
                 <div className="absolute inset-0">
                   <ResilientImage
@@ -210,7 +216,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       paused={scenePaused}
                       replayNonce={replayNonce}
                       active={sceneVisible}
-                      onWebGLUnavailable={() => setSceneAllowed(false)}
+                      onWebGLUnavailable={() => {
+                        setWebglFailed(true);
+                        setSceneAllowed(false);
+                      }}
                       onFirstFrame={() => setSceneReady(true)}
                     />
                   </div>
@@ -249,6 +258,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <span>Revoir la germination</span>
                 </button>
               </div>
+            ) : blockedByPrefs && !sceneAllowed && !webglFailed ? (
+              <div className="flex flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBlockedByPrefs(false);
+                    setSceneAllowed(true);
+                    setSceneRequested(true);
+                    setScenePaused(false);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 border border-[#D6B866]/65 hover:border-[#D6B866] bg-[#152A1D]/80 text-[#FAF7F0] text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Play className="w-3.5 h-3.5 text-[#D6B866]" />
+                  <span>Lancer l&apos;animation 3D</span>
+                </button>
+                <p className="text-[11px] text-[#E8DCC4]/75 text-center">
+                  {fr.disclaimers.aiImageCredit}
+                </p>
+              </div>
             ) : (
               <p className="text-[11px] text-[#E8DCC4]/75 text-center">
                 {fr.disclaimers.aiImageCredit}
@@ -272,185 +300,216 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Derniers enseignements
             </h2>
           </div>
-          <p className="text-[13px] text-[#4A544C] max-w-sm">
-            Les premiers textes présentés ici sont des <strong>exemples</strong> destinés à être
-            remplacés par les prochaines publications de l’auteur.
-          </p>
+          {hasAnyExample && (
+            <p className="text-[13px] text-[#4A544C] max-w-sm">
+              Certains textes présentés ici sont des <strong>exemples</strong> destinés à être
+              remplacés par les prochaines publications de l’auteur.
+            </p>
+          )}
         </div>
 
-        {/* Niveau 1 : Article principal à la une */}
-        <article className="py-10 border-b border-[#E8DCC4] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div className="lg:col-span-7 flex flex-col gap-2">
-            <a
-              href={routeToPath({ view: 'article', slug: leadArticle.slug })}
-              onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
-              className="aspect-[16/10] lg:flex-1 lg:min-h-[360px] overflow-hidden bg-[#E8DCC4]/40 block group"
-            >
-              <ResilientImage
-                src={imageOverrides[leadArticle.id] || leadArticle.image}
-                alt={leadArticle.imageAlt}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                fallbackTitle={leadArticle.title}
-              />
-            </a>
-            {leadArticle.isAiGenerated && !imageOverrides[leadArticle.id] && (
-              <p className="text-[11px] text-[#4A544C] italic">{fr.disclaimers.aiImageCredit}</p>
-            )}
+        {!leadArticle ? (
+          <div className="py-16 border-b border-[#E8DCC4] text-center space-y-2">
+            <p className="font-serif text-[26px] text-[#1F3D2B]">
+              De nouveaux enseignements arrivent bientôt.
+            </p>
+            <p className="text-[14px] text-[#4A544C]">
+              Aucun article n’est actuellement publié.
+            </p>
           </div>
+        ) : (
+          <>
+            {/* Niveau 1 : Article principal à la une */}
+            <article className="py-10 border-b border-[#E8DCC4] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              <div className="lg:col-span-7 flex flex-col gap-2">
+                <a
+                  href={routeToPath({ view: 'article', slug: leadArticle.slug })}
+                  onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
+                  className="aspect-[16/10] lg:flex-1 lg:min-h-[360px] overflow-hidden bg-[#E8DCC4]/40 block group"
+                >
+                  <ResilientImage
+                    src={imageOverrides[leadArticle.id] || leadArticle.image}
+                    alt={leadArticle.imageAlt}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                    fallbackTitle={leadArticle.title}
+                  />
+                </a>
+                {leadArticle.isAiGenerated && !imageOverrides[leadArticle.id] && (
+                  <p className="text-[11px] text-[#4A544C] italic">{fr.disclaimers.aiImageCredit}</p>
+                )}
+              </div>
 
-          <div className="lg:col-span-5 flex flex-col justify-center space-y-5">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[12px] text-[#4A544C]">
-              <span className="font-medium text-[#6B4A33]">
-                {RUBRIQUES.find((r) => r.slug === leadArticle.rubrique)?.title}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{formatFrenchDate(leadArticle.publishedAt)}</span>
-              <span aria-hidden="true">·</span>
-              <span>{leadArticle.readingMinutes} min de lecture</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#7F631F] font-medium">Exemple</span>
-            </div>
-
-            <a
-              href={routeToPath({ view: 'article', slug: leadArticle.slug })}
-              onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
-              className="text-left group block"
-            >
-              <h3 className="font-serif text-[30px] sm:text-[36px] leading-[1.14] text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                {leadArticle.title}
-              </h3>
-            </a>
-
-            <p className="text-[15px] text-[#4A544C] leading-[1.72]">{leadArticle.introduction}</p>
-
-            <div className="flex flex-wrap gap-2">
-              {leadArticle.tags.map((tag) => (
-                <EpistemicTag key={tag} kind={tag} compact />
-              ))}
-            </div>
-
-            <div className="pt-2 flex items-center gap-5">
-              <a
-                href={routeToPath({ view: 'article', slug: leadArticle.slug })}
-                onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
-                className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] transition-colors"
-              >
-                <span>Lire l’article</span>
-                <ArrowRight className="w-4 h-4" />
-              </a>
-
-              <button
-                type="button"
-                onClick={() => onToggleBookmark(leadArticle.id)}
-                className="inline-flex items-center gap-1.5 text-[13px] text-[#4A544C] hover:text-[#1F3D2B] transition-colors cursor-pointer"
-              >
-                <Bookmark
-                  className="w-4 h-4"
-                  fill={bookmarks.includes(leadArticle.id) ? '#1F3D2B' : 'none'}
-                />
-                <span>{bookmarks.includes(leadArticle.id) ? 'Enregistré' : 'Favori'}</span>
-              </button>
-            </div>
-          </div>
-        </article>
-
-        {/* Niveau 2 : Deux articles secondaires */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 py-10 border-b border-[#E8DCC4]">
-          {secondaryArticles.map((article) => {
-            const rub = RUBRIQUES.find((r) => r.slug === article.rubrique);
-            const saved = bookmarks.includes(article.id);
-            const target: AppRoute = { view: 'article', slug: article.slug };
-            return (
-              <article key={article.id} className="flex flex-col space-y-4">
-                <div className="space-y-1.5">
-                  <a
-                    href={routeToPath(target)}
-                    onClick={(e) => handleLink(e, target)}
-                    className="aspect-[4/3] block overflow-hidden bg-[#E8DCC4]/40 group"
-                  >
-                    <ResilientImage
-                      src={imageOverrides[article.id] || article.image}
-                      alt={article.imageAlt}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                      fallbackTitle={article.title}
-                    />
-                  </a>
-                  {article.isAiGenerated && !imageOverrides[article.id] && (
-                    <p className="text-[11px] text-[#4A544C] italic">
-                      {fr.disclaimers.aiImageCredit}
-                    </p>
+              <div className="lg:col-span-5 flex flex-col justify-center space-y-5">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[12px] text-[#4A544C]">
+                  <span className="font-medium text-[#6B4A33]">
+                    {RUBRIQUES.find((r) => r.slug === leadArticle.rubrique)?.title}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatFrenchDate(leadArticle.publishedAt)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{leadArticle.readingMinutes} min de lecture</span>
+                  {leadArticle.isExample && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-[#7F631F] font-medium">Exemple</span>
+                    </>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-[#4A544C]">
-                  <span className="text-[#6B4A33] font-medium">{rub?.title}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatFrenchDate(article.publishedAt)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#7F631F] font-medium">Exemple</span>
-                </div>
-
                 <a
-                  href={routeToPath(target)}
-                  onClick={(e) => handleLink(e, target)}
+                  href={routeToPath({ view: 'article', slug: leadArticle.slug })}
+                  onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
                   className="text-left group block"
                 >
-                  <h3 className="font-serif text-[26px] leading-[1.2] text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                    {article.title}
+                  <h3 className="font-serif text-[30px] sm:text-[36px] leading-[1.14] text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                    {leadArticle.title}
                   </h3>
                 </a>
 
-                <p className="text-[15px] text-[#4A544C] leading-relaxed flex-1">
-                  {article.subtitle}
-                </p>
+                <p className="text-[15px] text-[#4A544C] leading-[1.72]">{leadArticle.introduction}</p>
 
-                <div className="pt-1 flex items-center justify-between gap-4">
-                  <EpistemicTag kind={article.primaryTag} compact />
+                <div className="flex flex-wrap gap-2">
+                  {leadArticle.tags.map((tag) => (
+                    <EpistemicTag key={tag} kind={tag} compact />
+                  ))}
+                </div>
+
+                <div className="pt-2 flex items-center gap-5">
+                  <a
+                    href={routeToPath({ view: 'article', slug: leadArticle.slug })}
+                    onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
+                    className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] transition-colors"
+                  >
+                    <span>Lire l’article</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
+
                   <button
                     type="button"
-                    onClick={() => onToggleBookmark(article.id)}
-                    aria-label={saved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                    className="inline-flex items-center gap-1.5 text-[12px] text-[#4A544C] hover:text-[#1F3D2B] cursor-pointer"
+                    onClick={() => onToggleBookmark(leadArticle.id)}
+                    className="inline-flex items-center gap-1.5 text-[13px] text-[#4A544C] hover:text-[#1F3D2B] transition-colors cursor-pointer"
                   >
-                    <Bookmark className="w-4 h-4" fill={saved ? '#1F3D2B' : 'none'} />
-                    <span>{saved ? 'Enregistré' : 'Favori'}</span>
+                    <Bookmark
+                      className="w-4 h-4"
+                      fill={bookmarks.includes(leadArticle.id) ? '#1F3D2B' : 'none'}
+                    />
+                    <span>{bookmarks.includes(leadArticle.id) ? 'Enregistré' : 'Favori'}</span>
                   </button>
                 </div>
-              </article>
-            );
-          })}
-        </div>
+              </div>
+            </article>
 
-        {/* Niveau 3 : Lignes d’archives compactes */}
-        <div className="divide-y divide-[#E8DCC4]">
-          {archiveArticles.map((article) => {
-            const rub = RUBRIQUES.find((r) => r.slug === article.rubrique);
-            const target: AppRoute = { view: 'article', slug: article.slug };
-            return (
-              <a
-                key={article.id}
-                href={routeToPath(target)}
-                onClick={(e) => handleLink(e, target)}
-                className="w-full py-6 text-left grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-baseline group"
-              >
-                <div className="md:col-span-3 flex items-center gap-2 text-[12px] text-[#6B4A33]">
-                  <span className="font-medium">{rub?.title}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#7F631F]">Exemple</span>
-                </div>
-                <div className="md:col-span-6">
-                  <h3 className="font-serif text-[23px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                    {article.title}
-                  </h3>
-                </div>
-                <div className="md:col-span-3 flex items-center md:justify-end gap-3 text-[12px] text-[#4A544C]">
-                  <span className="tabular-nums">{article.readingMinutes} min</span>
-                  <ArrowRight className="w-4 h-4 text-[#B8963E] transition-transform group-hover:translate-x-1" />
-                </div>
-              </a>
-            );
-          })}
-        </div>
+            {/* Niveau 2 : Deux articles secondaires */}
+            {secondaryArticles.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-10 py-10 border-b border-[#E8DCC4]">
+                {secondaryArticles.map((article) => {
+                  const rub = RUBRIQUES.find((r) => r.slug === article.rubrique);
+                  const saved = bookmarks.includes(article.id);
+                  const target: AppRoute = { view: 'article', slug: article.slug };
+                  return (
+                    <article key={article.id} className="flex flex-col space-y-4">
+                      <div className="space-y-1.5">
+                        <a
+                          href={routeToPath(target)}
+                          onClick={(e) => handleLink(e, target)}
+                          className="aspect-[4/3] block overflow-hidden bg-[#E8DCC4]/40 group"
+                        >
+                          <ResilientImage
+                            src={imageOverrides[article.id] || article.image}
+                            alt={article.imageAlt}
+                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                            fallbackTitle={article.title}
+                          />
+                        </a>
+                        {article.isAiGenerated && !imageOverrides[article.id] && (
+                          <p className="text-[11px] text-[#4A544C] italic">
+                            {fr.disclaimers.aiImageCredit}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-[#4A544C]">
+                        <span className="text-[#6B4A33] font-medium">{rub?.title}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{formatFrenchDate(article.publishedAt)}</span>
+                        {article.isExample && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#7F631F] font-medium">Exemple</span>
+                          </>
+                        )}
+                      </div>
+
+                      <a
+                        href={routeToPath(target)}
+                        onClick={(e) => handleLink(e, target)}
+                        className="text-left group block"
+                      >
+                        <h3 className="font-serif text-[26px] leading-[1.2] text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                          {article.title}
+                        </h3>
+                      </a>
+
+                      <p className="text-[15px] text-[#4A544C] leading-relaxed flex-1">
+                        {article.subtitle}
+                      </p>
+
+                      <div className="pt-1 flex items-center justify-between gap-4">
+                        <EpistemicTag kind={article.primaryTag} compact />
+                        <button
+                          type="button"
+                          onClick={() => onToggleBookmark(article.id)}
+                          aria-label={saved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                          className="inline-flex items-center gap-1.5 text-[12px] text-[#4A544C] hover:text-[#1F3D2B] cursor-pointer"
+                        >
+                          <Bookmark className="w-4 h-4" fill={saved ? '#1F3D2B' : 'none'} />
+                          <span>{saved ? 'Enregistré' : 'Favori'}</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Niveau 3 : Lignes d’archives compactes */}
+            {archiveArticles.length > 0 && (
+              <div className="divide-y divide-[#E8DCC4]">
+                {archiveArticles.map((article) => {
+                  const rub = RUBRIQUES.find((r) => r.slug === article.rubrique);
+                  const target: AppRoute = { view: 'article', slug: article.slug };
+                  return (
+                    <a
+                      key={article.id}
+                      href={routeToPath(target)}
+                      onClick={(e) => handleLink(e, target)}
+                      className="w-full py-6 text-left grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-baseline group"
+                    >
+                      <div className="md:col-span-3 flex items-center gap-2 text-[12px] text-[#6B4A33]">
+                        <span className="font-medium">{rub?.title}</span>
+                        {article.isExample && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#7F631F]">Exemple</span>
+                          </>
+                        )}
+                      </div>
+                      <div className="md:col-span-6">
+                        <h3 className="font-serif text-[23px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                          {article.title}
+                        </h3>
+                      </div>
+                      <div className="md:col-span-3 flex items-center md:justify-end gap-3 text-[12px] text-[#4A544C]">
+                        <span className="tabular-nums">{article.readingMinutes} min</span>
+                        <ArrowRight className="w-4 h-4 text-[#B8963E] transition-transform group-hover:translate-x-1" />
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       {/* La Voix des Enseignantes Silencieuses */}

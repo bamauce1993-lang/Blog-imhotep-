@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Search, X } from 'lucide-react';
-import { AUDIO_SUBCATEGORIES, EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
+import { AUDIO_SUBCATEGORIES, RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
-import type { AppRoute } from '../types/editorial';
+import type { AppRoute, Article } from '../types/editorial';
 import { normalizeForSearch, routeToPath } from '../utils/routes';
 import { EpistemicTag } from './EpistemicTag';
 
@@ -10,9 +10,15 @@ interface SearchOverlayProps {
   open: boolean;
   onClose: () => void;
   onNavigate: (route: AppRoute) => void;
+  articles: Article[];
 }
 
-export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onNavigate }) => {
+export const SearchOverlay: React.FC<SearchOverlayProps> = ({
+  open,
+  onClose,
+  onNavigate,
+  articles: sourceArticles,
+}) => {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -38,13 +44,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
   const results = useMemo(() => {
     if (!normalized) {
       return {
-        articles: EXAMPLE_ARTICLES.slice(0, 3),
+        articles: sourceArticles.slice(0, 3),
         rubriques: RUBRIQUES,
         audio: AUDIO_SUBCATEGORIES.slice(0, 2),
       };
     }
 
-    const articles = EXAMPLE_ARTICLES.filter((a) => {
+    const articles = sourceArticles.filter((a) => {
       const haystack = normalizeForSearch(
         [
           a.title,
@@ -69,7 +75,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
     );
 
     return { articles, rubriques, audio };
-  }, [normalized]);
+  }, [normalized, sourceArticles]);
 
   if (!open) return null;
 
@@ -125,7 +131,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
               {results.articles.length > 0 && (
                 <section>
                   <h3 className="text-[12px] font-semibold tracking-[0.08em] uppercase text-[#6B4A33] mb-3">
-                    {normalized ? `Articles (${results.articles.length})` : 'Exemples d’articles récents'}
+                    {normalized ? `Articles (${results.articles.length})` : 'Articles récents'}
                   </h3>
                   <div className="divide-y divide-[#E8DCC4]">
                     {results.articles.map((article) => {

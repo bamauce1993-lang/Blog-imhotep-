@@ -1,0 +1,211 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Global Safety Net (Default Deny) ────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Hardened Global Helpers ─────────────────────────────────────────────
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Strict UID-based administrator gate backed by server/console-only /admins/{uid}.
+    // No client can ever create, update, or delete /admins documents.
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidRubrique(val) {
+      return val is string && val in [
+        'botanique-et-plantes',
+        'sagesse-africaine',
+        'science-et-decouverte',
+        'philosophie-et-sagesse',
+        'spiritualite-et-nature',
+        'bibliotheque'
+      ];
+    }
+
+    function isValidEpistemic(val) {
+      return val is string && val in [
+        'scientific_fact',
+        'hypothesis',
+        'traditional_knowledge',
+        'philosophical_reflection',
+        'spiritual_belief'
+      ];
+    }
+
+    function isValidArticleShape(data) {
+      return data.keys().hasAll([
+          'slug',
+          'rubrique',
+          'title',
+          'subtitle',
+          'introduction',
+          'author',
+          'authorUid',
+          'publishedAt',
+          'readingMinutes',
+          'isExample',
+          'hasMedicinalContext',
+          'primaryTag',
+          'tags',
+          'keywords',
+          'image',
+          'imageAlt',
+          'isAiGenerated',
+          'sections',
+          'references',
+          'relatedLinks',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug',
+          'rubrique',
+          'title',
+          'subtitle',
+          'introduction',
+          'author',
+          'authorUid',
+          'publishedAt',
+          'readingMinutes',
+          'isExample',
+          'hasMedicinalContext',
+          'primaryTag',
+          'tags',
+          'keywords',
+          'image',
+          'imageAlt',
+          'isAiGenerated',
+          'sections',
+          'references',
+          'relatedLinks',
+          'featuredInLibraryNote',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 180 && data.slug.matches('^[a-z0-9\\-]+$')
+        && isValidRubrique(data.rubrique)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.subtitle is string && data.subtitle.size() <= 420
+        && data.introduction is string && data.introduction.size() <= 3000
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 120
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.publishedAt is string && data.publishedAt.size() == 10 && data.publishedAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (data.readingMinutes is int || data.readingMinutes is float)
+        && data.readingMinutes >= 1 && data.readingMinutes <= 180
+        && data.isExample is bool
+        && data.hasMedicinalContext is bool
+        && isValidEpistemic(data.primaryTag)
+        && data.tags is list && data.tags.size() >= 1 && data.tags.size() <= 5
+        && data.tags.hasOnly([
+          'scientific_fact',
+          'hypothesis',
+          'traditional_knowledge',
+          'philosophical_reflection',
+          'spiritual_belief'
+        ])
+        && data.keywords is list && data.keywords.size() <= 20
+        && (data.keywords.size() == 0 || data.keywords[0] is string)
+        && data.image is string && data.image.size() <= 1000
+        && data.imageAlt is string && data.imageAlt.size() <= 300
+        && data.isAiGenerated is bool
+        && data.sections is list && data.sections.size() <= 30
+        && (data.sections.size() == 0 || data.sections[0] is map)
+        && data.references is list && data.references.size() <= 30
+        && (data.references.size() == 0 || data.references[0] is map)
+        && data.relatedLinks is list && data.relatedLinks.size() <= 20
+        && (data.relatedLinks.size() == 0 || data.relatedLinks[0] is map)
+        && (!('featuredInLibraryNote' in data) || (data.featuredInLibraryNote is string && data.featuredInLibraryNote.size() <= 200))
+        && data.status is string && data.status in ['draft', 'published']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ─── /admins/{adminId} ───────────────────────────────────────────────────
+    // Read own document only (to verify dashboard access). Never writable by clients.
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // ─── /articles/{articleId} ───────────────────────────────────────────────
+    // Public visitors may ONLY read or query documents with status == 'published'.
+    // Only the authorized administrator UID may read drafts, create, update, or delete.
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (
+        existing().status == 'published' || isAdmin()
+      );
+      allow list: if existing().status == 'published' || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(articleId)
+        && isValidArticleShape(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(articleId)
+        && isValidArticleShape(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug',
+          'rubrique',
+          'title',
+          'subtitle',
+          'introduction',
+          'author',
+          'publishedAt',
+          'readingMinutes',
+          'isExample',
+          'hasMedicinalContext',
+          'primaryTag',
+          'tags',
+          'keywords',
+          'image',
+          'imageAlt',
+          'isAiGenerated',
+          'sections',
+          'references',
+          'relatedLinks',
+          'featuredInLibraryNote',
+          'status',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(articleId)
+        && isAdmin();
+    }
+  }
+}

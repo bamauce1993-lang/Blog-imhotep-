@@ -30,6 +30,7 @@ export type AppRoute =
   | { view: 'cercle' }
   | { view: 'favoris' }
   | { view: 'charte' }
+  | { view: 'admin' }
   | { view: 'not-found'; kind: 'article' | 'page' };
 
 export interface Rubrique {

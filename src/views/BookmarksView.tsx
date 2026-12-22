@@ -1,23 +1,25 @@
 import React from 'react';
 import { ArrowRight, Bookmark, Trash2 } from 'lucide-react';
-import { EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
-import type { AppRoute } from '../types/editorial';
+import { RUBRIQUES } from '../data/editorialContent';
+import type { AppRoute, Article } from '../types/editorial';
 import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
 
 interface BookmarksViewProps {
+  articles: Article[];
   bookmarks: string[];
   onToggleBookmark: (id: string) => void;
   onNavigate: (route: AppRoute) => void;
 }
 
 export const BookmarksView: React.FC<BookmarksViewProps> = ({
+  articles,
   bookmarks,
   onToggleBookmark,
   onNavigate,
 }) => {
-  const savedArticles = EXAMPLE_ARTICLES.filter((a) => bookmarks.includes(a.id));
+  const savedArticles = articles.filter((a) => bookmarks.includes(a.id));
 
   const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;

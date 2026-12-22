@@ -10,16 +10,18 @@ import {
   Printer,
   Share2,
 } from 'lucide-react';
-import { EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
+import { RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
-import type { AppRoute } from '../types/editorial';
+import type { AppRoute, Article } from '../types/editorial';
 import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
 import { BaobabAdaptationDiagram, LeafVenationDiagram } from '../components/Icons';
 import { ResilientImage } from '../components/ResilientImage';
+import { RichTextParagraph } from '../components/RichTextContent';
 
 interface ArticleViewProps {
+  articles: Article[];
   slug: string;
   onNavigate: (route: AppRoute) => void;
   bookmarks: string[];
@@ -29,6 +31,7 @@ interface ArticleViewProps {
 }
 
 export const ArticleView: React.FC<ArticleViewProps> = ({
+  articles,
   slug,
   onNavigate,
   bookmarks,
@@ -39,7 +42,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
   const [progress, setProgress] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  const article = EXAMPLE_ARTICLES.find((a) => a.slug === slug);
+  const article = articles.find((a) => a.slug === slug);
 
   useEffect(() => {
     const onScroll = () => {
@@ -93,7 +96,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
   }
 
   const rubrique = RUBRIQUES.find((r) => r.slug === article.rubrique);
-  const related = EXAMPLE_ARTICLES.filter((a) => a.id !== article.id).slice(0, 2);
+  const related = articles.filter((a) => a.id !== article.id).slice(0, 2);
   const saved = bookmarks.includes(article.id);
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
@@ -303,9 +306,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
               </div>
 
               {section.paragraphs.map((p, pIdx) => (
-                <p key={pIdx} className="text-[16px] leading-[1.82] text-[#1C241E]">
-                  {p}
-                </p>
+                <RichTextParagraph key={pIdx} text={p} />
               ))}
 
               {section.figure && (
@@ -337,21 +338,35 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
           </div>
 
           {/* Références bibliographiques */}
-          <section className="pt-8 border-t border-[#E8DCC4] space-y-4">
-            <h2 className="font-serif text-[26px] text-[#1F3D2B]">
-              Références bibliographiques et sources
-            </h2>
-            <ul className="space-y-3 text-[14px] text-[#4A544C]">
-              {article.references.map((ref, rIdx) => (
-                <li key={rIdx} className="pb-3 border-b border-[#E8DCC4]/60 last:border-b-0">
-                  <p className="font-medium text-[#1C241E]">
-                    {rIdx + 1}. {ref.label}
-                  </p>
-                  <p className="text-[13px] text-[#6B4A33] mt-0.5">{ref.note}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {article.references.length > 0 && (
+            <section className="pt-8 border-t border-[#E8DCC4] space-y-4">
+              <h2 className="font-serif text-[26px] text-[#1F3D2B]">
+                Références bibliographiques et sources
+              </h2>
+              <ul className="space-y-3 text-[14px] text-[#4A544C]">
+                {article.references.map((ref, rIdx) => (
+                  <li key={rIdx} className="pb-3 border-b border-[#E8DCC4]/60 last:border-b-0">
+                    <p className="font-medium text-[#1C241E]">
+                      {rIdx + 1}.{' '}
+                      {ref.url && /^https?:\/\//i.test(ref.url) ? (
+                        <a
+                          href={ref.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline decoration-[#B8963E] underline-offset-4 hover:text-[#6B4A33]"
+                        >
+                          {ref.label}
+                        </a>
+                      ) : (
+                        ref.label
+                      )}
+                    </p>
+                    <p className="text-[13px] text-[#6B4A33] mt-0.5">{ref.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* La Parole aux Lecteurs */}
           <section className="mt-12 p-6 sm:p-8 border border-[#E8DCC4] bg-[#F2EBD9]/50 space-y-3 no-print">
@@ -364,33 +379,36 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
         </div>
 
         {/* Poursuivre la lecture */}
-        <section className="mt-16 pt-12 border-t border-[#E8DCC4] no-print">
-          <h2 className="font-serif text-[28px] text-[#1F3D2B] mb-8">Poursuivre la lecture</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-            {related.map((item) => {
-              const target: AppRoute = { view: 'article', slug: item.slug };
-              return (
-                <a
-                  key={item.id}
-                  href={routeToPath(target)}
-                  onClick={(e) => handleLink(e, target)}
-                  className="text-left group space-y-2.5 block"
-                >
-                  <p className="text-[12px] text-[#6B4A33]">
-                    {RUBRIQUES.find((r) => r.slug === item.rubrique)?.title} · Exemple
-                  </p>
-                  <h3 className="font-serif text-[24px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                    {item.title}
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#7F631F]">
-                    <span>Lire</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                  </span>
-                </a>
-              );
-            })}
-          </div>
-        </section>
+        {related.length > 0 && (
+          <section className="mt-16 pt-12 border-t border-[#E8DCC4] no-print">
+            <h2 className="font-serif text-[28px] text-[#1F3D2B] mb-8">Poursuivre la lecture</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+              {related.map((item) => {
+                const target: AppRoute = { view: 'article', slug: item.slug };
+                return (
+                  <a
+                    key={item.id}
+                    href={routeToPath(target)}
+                    onClick={(e) => handleLink(e, target)}
+                    className="text-left group space-y-2.5 block"
+                  >
+                    <p className="text-[12px] text-[#6B4A33]">
+                      {RUBRIQUES.find((r) => r.slug === item.rubrique)?.title}
+                      {item.isExample ? ' · Exemple' : ''}
+                    </p>
+                    <h3 className="font-serif text-[24px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                      {item.title}
+                    </h3>
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#7F631F]">
+                      <span>Lire</span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
     </article>
   );

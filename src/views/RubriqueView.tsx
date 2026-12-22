@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, ImagePlus } from 'lucide-react';
-import { EXAMPLE_ARTICLES, LIBRARY_SLOTS, RUBRIQUES } from '../data/editorialContent';
+import { LIBRARY_SLOTS, RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
-import type { AppRoute, EpistemicKind, RubriqueSlug } from '../types/editorial';
+import type { AppRoute, Article, EpistemicKind, RubriqueSlug } from '../types/editorial';
 import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
@@ -10,6 +10,7 @@ import { LibraryPlateGraphic } from '../components/Icons';
 import { ResilientImage } from '../components/ResilientImage';
 
 interface RubriqueViewProps {
+  articles: Article[];
   slug: RubriqueSlug;
   onNavigate: (route: AppRoute) => void;
   bookmarks: string[];
@@ -27,6 +28,7 @@ const ALL_KINDS: EpistemicKind[] = [
 ];
 
 export const RubriqueView: React.FC<RubriqueViewProps> = ({
+  articles: allArticles,
   slug,
   onNavigate,
   bookmarks,
@@ -43,10 +45,10 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
   }, [slug]);
 
   const articles = useMemo(() => {
-    const base = EXAMPLE_ARTICLES.filter((a) => a.rubrique === rubrique.slug);
+    const base = allArticles.filter((a) => a.rubrique === rubrique.slug);
     if (selectedKind === 'all') return base;
     return base.filter((a) => a.tags.includes(selectedKind));
-  }, [rubrique.slug, selectedKind]);
+  }, [allArticles, rubrique.slug, selectedKind]);
 
   const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -174,7 +176,7 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
         {articles.length === 0 ? (
           <div className="py-12 border border-[#E8DCC4] bg-[#F2EBD9]/45 px-6 text-center space-y-3">
             <p className="font-serif text-[22px] text-[#1F3D2B]">
-              Aucun article exemple ne correspond à ce filtre dans cette rubrique.
+              Aucun article publié ne correspond à ce filtre dans cette rubrique.
             </p>
             <button
               type="button"
@@ -218,10 +220,14 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
                       <span>{formatFrenchDate(article.publishedAt)}</span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{article.readingMinutes} min de lecture</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-[#7F631F] font-medium">
-                        {fr.disclaimers.exampleBadge}
-                      </span>
+                      {article.isExample && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#7F631F] font-medium">
+                            {fr.disclaimers.exampleBadge}
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     <a
