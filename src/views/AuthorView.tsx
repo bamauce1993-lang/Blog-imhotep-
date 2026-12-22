@@ -1,52 +1,69 @@
 import React from 'react';
 import { ImagePlus } from 'lucide-react';
 import { fr } from '../i18n/fr';
+import type { SitePagesContent } from '../types/siteContent';
 import { BrandMark } from '../components/Icons';
 
 interface AuthorViewProps {
   imageOverrides: Record<string, string>;
   onOverrideImage: (key: string, file: File) => void;
+  content?: SitePagesContent['auteur'];
+  motto?: string;
 }
 
-export const AuthorView: React.FC<AuthorViewProps> = ({ imageOverrides, onOverrideImage }) => {
-  const portraitSrc = imageOverrides['author-portrait'];
+export const AuthorView: React.FC<AuthorViewProps> = ({
+  imageOverrides,
+  onOverrideImage,
+  content,
+  motto,
+}) => {
+  const portraitSrc = imageOverrides['author-portrait'] || content?.portraitUrl || '';
+  const portraitAlt = content?.portraitAlt || 'Portrait de Maurice BATCHO';
+  const pageTitle = content?.pageTitle || 'Maurice BATCHO';
+  const subtitle = content?.subtitle || 'Fondateur de Les Enseignantes Silencieuses';
+  const bioParagraphs =
+    content?.bioParagraphs && content.bioParagraphs.length > 0
+      ? content.bioParagraphs
+      : fr.site.authorBioExact;
 
-  const editableSlots = [
-    {
-      title: 'Biographie détaillée',
-      placeholder: 'Section prête à accueillir le parcours et les recherches de l’auteur.',
-    },
-    {
-      title: 'Bibliographie et ouvrages',
-      placeholder: 'Bientôt disponible : aucun diplôme ni ouvrage n’est inventé.',
-    },
-    {
-      title: 'Publications et interventions',
-      placeholder: 'Articles publiés, conférences et entretiens à venir.',
-    },
-    {
-      title: 'Contact et correspondance',
-      placeholder: 'Coordonnées éditoriales bientôt disponibles.',
-    },
-  ];
+  const editableSlots =
+    content?.slots && content.slots.length > 0
+      ? content.slots
+      : [
+          {
+            title: 'Biographie détaillée',
+            placeholder: 'Section prête à accueillir le parcours et les recherches de l’auteur.',
+          },
+          {
+            title: 'Bibliographie et ouvrages',
+            placeholder: 'Bientôt disponible : aucun diplôme ni ouvrage n’est inventé.',
+          },
+          {
+            title: 'Publications et interventions',
+            placeholder: 'Articles publiés, conférences et entretiens à venir.',
+          },
+          {
+            title: 'Contact et correspondance',
+            placeholder: 'Coordonnées éditoriales bientôt disponibles.',
+          },
+        ];
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 space-y-16">
       <header className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-14 items-start pb-14 border-b border-[#E8DCC4]">
-        {/* Portrait de l'auteur */}
         <div className="md:col-span-5 space-y-3">
           <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#E8DCC4] bg-[#F2EBD9] flex flex-col items-center justify-center text-center">
             {portraitSrc ? (
               <img
                 src={portraitSrc}
-                alt="Portrait de Maurice BATCHO"
+                alt={portraitAlt}
                 className="w-full h-full object-cover"
               />
             ) : (
               <div className="p-8 space-y-4 flex flex-col items-center">
                 <BrandMark className="w-12 h-12 text-[#1F3D2B]/70" />
                 <div className="space-y-1.5">
-                  <p className="font-serif text-[22px] text-[#1F3D2B]">Maurice BATCHO</p>
+                  <p className="font-serif text-[22px] text-[#1F3D2B]">{pageTitle}</p>
                   <p className="text-[13px] text-[#6B4A33] max-w-[220px] leading-relaxed">
                     Portrait de l’auteur bientôt disponible.
                   </p>
@@ -79,22 +96,19 @@ export const AuthorView: React.FC<AuthorViewProps> = ({ imageOverrides, onOverri
           )}
         </div>
 
-        {/* Présentation officielle exacte */}
         <div className="md:col-span-7 space-y-6">
           <div className="space-y-2">
             <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
               À propos de l’auteur
             </p>
             <h1 className="font-serif text-[40px] sm:text-[50px] leading-[1.06] text-[#1F3D2B]">
-              Maurice BATCHO
+              {pageTitle}
             </h1>
-            <p className="font-serif italic text-[20px] text-[#7F631F]">
-              Fondateur de Les Enseignantes Silencieuses
-            </p>
+            <p className="font-serif italic text-[20px] text-[#7F631F]">{subtitle}</p>
           </div>
 
           <div className="space-y-5 text-[16px] leading-[1.82] text-[#1C241E]">
-            {fr.site.authorBioExact.map((paragraph, idx) => (
+            {bioParagraphs.map((paragraph, idx) => (
               <p key={idx} className={idx === 0 ? 'editorial-dropcap' : ''}>
                 {paragraph}
               </p>
@@ -102,12 +116,13 @@ export const AuthorView: React.FC<AuthorViewProps> = ({ imageOverrides, onOverri
           </div>
 
           <div className="pt-4 border-t border-[#E8DCC4]">
-            <p className="font-serif italic text-[20px] text-[#1F3D2B]">{fr.site.motto}</p>
+            <p className="font-serif italic text-[20px] text-[#1F3D2B]">
+              {motto || fr.site.motto}
+            </p>
           </div>
         </div>
       </header>
 
-      {/* Sections biographiques à compléter */}
       <section className="space-y-8">
         <div className="space-y-1.5">
           <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">

@@ -6,7 +6,6 @@ import {
   Check,
   ImagePlus,
   Link2,
-  MessageSquareText,
   Printer,
   Share2,
 } from 'lucide-react';
@@ -19,9 +18,11 @@ import { EpistemicTag } from '../components/EpistemicTag';
 import { BaobabAdaptationDiagram, LeafVenationDiagram } from '../components/Icons';
 import { ResilientImage } from '../components/ResilientImage';
 import { RichTextParagraph } from '../components/RichTextContent';
+import { ArticleComments } from '../components/ArticleComments';
 
 interface ArticleViewProps {
   articles: Article[];
+  loading?: boolean;
   slug: string;
   onNavigate: (route: AppRoute) => void;
   bookmarks: string[];
@@ -32,6 +33,7 @@ interface ArticleViewProps {
 
 export const ArticleView: React.FC<ArticleViewProps> = ({
   articles,
+  loading = false,
   slug,
   onNavigate,
   bookmarks,
@@ -63,6 +65,22 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
     e.preventDefault();
     onNavigate(target);
   };
+
+  if (!article && loading) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-24 md:py-32 text-center space-y-4">
+        <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
+          {fr.site.name}
+        </p>
+        <p className="font-serif text-[30px] sm:text-[36px] text-[#1F3D2B]">
+          Chargement…
+        </p>
+        <p className="text-[14px] text-[#4A544C]">
+          Ouverture de l’article en cours.
+        </p>
+      </div>
+    );
+  }
 
   if (!article) {
     return (
@@ -369,13 +387,11 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
           )}
 
           {/* La Parole aux Lecteurs */}
-          <section className="mt-12 p-6 sm:p-8 border border-[#E8DCC4] bg-[#F2EBD9]/50 space-y-3 no-print">
-            <div className="flex items-center gap-2.5 text-[#1F3D2B]">
-              <MessageSquareText className="w-5 h-5 text-[#7F631F]" />
-              <h2 className="font-serif text-[26px]">{fr.comments.title}</h2>
-            </div>
-            <p className="text-[15px] text-[#4A544C] leading-[1.7]">{fr.comments.comingSoon}</p>
-          </section>
+          <ArticleComments
+            articleId={article.id}
+            articleSlug={article.slug}
+            articleTitle={article.title}
+          />
         </div>
 
         {/* Poursuivre la lecture */}

@@ -37,6 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
       active: route.view === 'favoris',
     },
     { label: fr.nav.author, target: { view: 'auteur' }, active: route.view === 'auteur' },
+    { label: 'Administrateur', target: { view: 'admin' }, active: route.view === 'admin' },
   ];
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
@@ -64,7 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Zone 2 : Navigation principale sur ordinateur (inclut Favoris) */}
         <nav
-          className="hidden lg:flex items-center gap-5 xl:gap-7 text-[14px] font-medium text-[#4A544C]"
+          className="hidden lg:flex items-center gap-3.5 xl:gap-6 text-[13px] xl:text-[14px] font-medium text-[#4A544C]"
           aria-label="Navigation principale"
         >
           {navItems.map((item) => (

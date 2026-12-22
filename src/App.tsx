@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { getDefaultSitePages, mergeSitePages } from './data/defaultSitePages';
 import { EXAMPLE_ARTICLES, RUBRIQUES } from './data/editorialContent';
 import { fr } from './i18n/fr';
-import { fetchPublishedArticles } from './lib/articlesService';
+import { fetchPublicBundle } from './lib/articlesService';
 import type { AppRoute, Article, LocalAudioTrack } from './types/editorial';
+import type { SitePagesContent } from './types/siteContent';
 import { pathToRoute, routeToPath } from './utils/routes';
 import { loadBookmarks, saveBookmarks } from './utils/storage';
 import { Header } from './components/Header';
@@ -26,27 +28,36 @@ export default function App() {
     typeof window !== 'undefined' ? pathToRoute(window.location.pathname) : { view: 'home' }
   );
   const [articles, setArticles] = useState<Article[]>(EXAMPLE_ARTICLES);
+  const [articlesLoading, setArticlesLoading] = useState(true);
+  const [sitePages, setSitePages] = useState<SitePagesContent>(() => getDefaultSitePages());
   const [searchOpen, setSearchOpen] = useState(false);
   const [bookmarks, setBookmarks] = useState<string[]>(() => loadBookmarks());
   const [activeAudio, setActiveAudio] = useState<LocalAudioTrack | null>(null);
   const [imageOverrides, setImageOverrides] = useState<Record<string, string>>({});
 
-  const reloadPublishedArticles = useCallback(async () => {
+  const reloadPublicData = useCallback(async () => {
     try {
-      const published = await fetchPublishedArticles();
-      if (published.length > 0) {
-        setArticles(published);
+      const bundle = await fetchPublicBundle();
+      if (bundle) {
+        if (bundle.articles.length > 0) {
+          setArticles(bundle.articles);
+        } else {
+          setArticles(EXAMPLE_ARTICLES);
+        }
+        setSitePages(mergeSitePages(bundle.pages));
       } else {
         setArticles(EXAMPLE_ARTICLES);
       }
     } catch {
       setArticles(EXAMPLE_ARTICLES);
+    } finally {
+      setArticlesLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void reloadPublishedArticles();
-  }, [reloadPublishedArticles]);
+    void reloadPublicData();
+  }, [reloadPublicData]);
 
   useEffect(() => {
     const onPopState = () => setRoute(pathToRoute(window.location.pathname));
@@ -73,6 +84,8 @@ export default function App() {
       if (a) {
         pageTitle = `${a.title} — ${fr.site.name}`;
         pageDesc = a.subtitle;
+      } else if (articlesLoading) {
+        pageTitle = `Chargement… — ${fr.site.name}`;
       } else {
         pageTitle = `Article introuvable — ${fr.site.name}`;
       }
@@ -95,7 +108,7 @@ export default function App() {
     document.title = pageTitle;
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) metaDesc.setAttribute('content', pageDesc);
-  }, [route, articles]);
+  }, [route, articles, articlesLoading]);
 
   const navigate = (next: AppRoute) => {
     const targetPath = routeToPath(next);
@@ -142,6 +155,7 @@ export default function App() {
             onToggleBookmark={toggleBookmark}
             imageOverrides={imageOverrides}
             onOverrideImage={handleOverrideImage}
+            sitePages={sitePages}
           />
         )}
 
@@ -150,6 +164,7 @@ export default function App() {
             articles={articles}
             onNavigate={navigate}
             imageOverrides={imageOverrides}
+            sitePages={sitePages}
           />
         )}
 
@@ -162,12 +177,14 @@ export default function App() {
             onToggleBookmark={toggleBookmark}
             imageOverrides={imageOverrides}
             onOverrideImage={handleOverrideImage}
+            sitePages={sitePages}
           />
         )}
 
         {route.view === 'article' && (
           <ArticleView
             articles={articles}
+            loading={articlesLoading}
             slug={route.slug}
             onNavigate={navigate}
             bookmarks={bookmarks}
@@ -181,14 +198,22 @@ export default function App() {
           <AuthorView
             imageOverrides={imageOverrides}
             onOverrideImage={handleOverrideImage}
+            content={sitePages.auteur}
+            motto={sitePages.home.motto}
           />
         )}
 
         {route.view === 'audio' && (
-          <AudioPreviewView activeTrack={activeAudio} onPlayLocalTrack={setActiveAudio} />
+          <AudioPreviewView
+            activeTrack={activeAudio}
+            onPlayLocalTrack={setActiveAudio}
+            content={sitePages.audio}
+          />
         )}
 
-        {route.view === 'cercle' && <CerclePreviewView onNavigate={navigate} />}
+        {route.view === 'cercle' && (
+          <CerclePreviewView onNavigate={navigate} content={sitePages.cercle} />
+        )}
 
         {route.view === 'favoris' && (
           <BookmarksView
@@ -199,13 +224,14 @@ export default function App() {
           />
         )}
 
-        {route.view === 'charte' && <CharterView />}
+        {route.view === 'charte' && <CharterView content={sitePages.charte} />}
 
         {route.view === 'admin' && (
           <AdminView
             onNavigate={navigate}
-            onArticlesChanged={() => {
-              void reloadPublishedArticles();
+            sitePages={sitePages}
+            onDataChanged={() => {
+              void reloadPublicData();
             }}
           />
         )}
@@ -237,7 +263,11 @@ export default function App() {
         )}
       </main>
 
-      <Footer onNavigate={navigate} bookmarkCount={bookmarks.length} />
+      <Footer
+        onNavigate={navigate}
+        bookmarkCount={bookmarks.length}
+        footerText={sitePages.footer}
+      />
 
       <SearchOverlay
         open={searchOpen}

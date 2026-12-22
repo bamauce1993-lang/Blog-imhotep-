@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Bookmark, ImagePlus } from 'lucide-react';
 import { LIBRARY_SLOTS, RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AppRoute, Article, EpistemicKind, RubriqueSlug } from '../types/editorial';
+import type { SitePagesContent } from '../types/siteContent';
 import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
@@ -17,6 +18,7 @@ interface RubriqueViewProps {
   onToggleBookmark: (id: string) => void;
   imageOverrides: Record<string, string>;
   onOverrideImage: (key: string, file: File) => void;
+  sitePages?: SitePagesContent;
 }
 
 const ALL_KINDS: EpistemicKind[] = [
@@ -35,9 +37,20 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
   onToggleBookmark,
   imageOverrides,
   onOverrideImage,
+  sitePages,
 }) => {
   const [selectedKind, setSelectedKind] = useState<'all' | EpistemicKind>('all');
-  const rubrique = RUBRIQUES.find((r) => r.slug === slug) || RUBRIQUES[0];
+  const baseRubrique = RUBRIQUES.find((r) => r.slug === slug) || RUBRIQUES[0];
+  const override = sitePages?.rubriques.find((r) => r.slug === baseRubrique.slug);
+  const rubrique = {
+    ...baseRubrique,
+    title: override?.title || baseRubrique.title,
+    subtitle: override?.subtitle || baseRubrique.subtitle,
+    description: override?.description || baseRubrique.description,
+    image: override?.image || baseRubrique.image,
+    imageAlt: override?.imageAlt || baseRubrique.imageAlt,
+    isTypographicPlate: override?.image ? false : baseRubrique.isTypographicPlate,
+  };
 
   // Réinitialise le filtre sur « Tous » à chaque changement de rubrique
   useEffect(() => {
@@ -56,7 +69,10 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
     onNavigate(target);
   };
 
-  const rubOverridden = Boolean(imageOverrides[`rubrique-${rubrique.slug}`]);
+  const rubOverridden = Boolean(
+    imageOverrides[`rubrique-${rubrique.slug}`] ||
+      (override?.image && override.image !== baseRubrique.image)
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16 space-y-14">

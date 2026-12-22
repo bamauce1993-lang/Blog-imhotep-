@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AppRoute, Article } from '../types/editorial';
+import type { SitePagesContent } from '../types/siteContent';
 import { routeToPath } from '../utils/routes';
 import { LibraryPlateGraphic } from '../components/Icons';
 import { ResilientImage } from '../components/ResilientImage';
@@ -11,12 +12,14 @@ interface RubriquesIndexViewProps {
   articles: Article[];
   onNavigate: (route: AppRoute) => void;
   imageOverrides: Record<string, string>;
+  sitePages?: SitePagesContent;
 }
 
 export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
   articles,
   onNavigate,
   imageOverrides,
+  sitePages,
 }) => {
   const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -41,11 +44,18 @@ export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
 
       <div className="divide-y divide-[#E8DCC4]">
         {RUBRIQUES.map((rub) => {
+          const override = sitePages?.rubriques.find((r) => r.slug === rub.slug);
+          const rubTitle = override?.title || rub.title;
+          const rubDesc = override?.description || rub.description;
+          const rubImg = imageOverrides[`rubrique-${rub.slug}`] || override?.image || rub.image;
+          const rubImgAlt = override?.imageAlt || rub.imageAlt;
           const matching = articles.filter((a) => a.rubrique === rub.slug);
           const count = matching.length;
           const allExamples = count > 0 && matching.every((a) => a.isExample);
           const target: AppRoute = { view: 'rubrique', slug: rub.slug };
-          const overridden = Boolean(imageOverrides[`rubrique-${rub.slug}`]);
+          const overridden = Boolean(
+            imageOverrides[`rubrique-${rub.slug}`] || (override?.image && override.image !== rub.image)
+          );
           return (
             <article
               key={rub.slug}
@@ -57,14 +67,14 @@ export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
                   onClick={(e) => handleLink(e, target)}
                   className="aspect-[4/3] block overflow-hidden bg-[#E8DCC4]/40 group"
                 >
-                  {rub.isTypographicPlate ? (
+                  {rub.isTypographicPlate && !override?.image ? (
                     <LibraryPlateGraphic className="transition-transform duration-500 group-hover:scale-[1.02]" />
                   ) : (
                     <ResilientImage
-                      src={imageOverrides[`rubrique-${rub.slug}`] || rub.image}
-                      alt={rub.imageAlt}
+                      src={rubImg}
+                      alt={rubImgAlt}
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                      fallbackTitle={rub.title}
+                      fallbackTitle={rubTitle}
                     />
                   )}
                 </a>
@@ -89,10 +99,10 @@ export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
                 </div>
 
                 <h2 className="font-serif text-[30px] md:text-[36px] leading-tight text-[#1F3D2B]">
-                  {rub.title}
+                  {rubTitle}
                 </h2>
                 <p className="text-[15px] text-[#4A544C] leading-[1.72] max-w-2xl">
-                  {rub.description}
+                  {rubDesc}
                 </p>
 
                 <p className="text-[13px] text-[#6B4A33]">{rub.themes.join(' · ')}</p>

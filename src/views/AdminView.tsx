@@ -1,51 +1,78 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-  type User,
-} from 'firebase/auth';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bold,
-  Check,
-  Copy,
   Database,
+  Download,
   Eye,
   EyeOff,
+  FileText,
+  ImagePlus,
   Italic,
   Link2,
   List,
+  Lock,
   LogOut,
+  MessageSquareText,
   Plus,
   Quote,
+  RotateCcw,
   Save,
   Trash2,
+  Upload,
 } from 'lucide-react';
+import { isDriveConfigured } from '../config/driveConfig';
+import { mergeSitePages } from '../data/defaultSitePages';
 import { HERO_IMAGE, RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import {
-  checkAdminAuthorization,
-  createArticleInFirestore,
-  deleteArticleFromFirestore,
-  fetchAllArticlesForAdmin,
-  migrateExampleArticlesToFirestore,
-  setArticleStatusInFirestore,
+  deleteArticleViaDrive,
+  fetchAdminDriveBundle,
+  generateUniqueArticleId,
+  importExampleArticlesViaDrive,
+  loginAdminWithCode,
+  logoutAdminSession,
+  saveArticleViaDrive,
+  setArticleStatusViaDrive,
   slugifyFrench,
-  updateArticleInFirestore,
-  type FirestoreArticlePayload,
+  uploadImageViaDrive,
+  type ArticlePayload,
   type StoredArticle,
 } from '../lib/articlesService';
-import { auth, firebaseProjectInfo } from '../lib/firebase';
-import type { AppRoute, ArticleSection, EpistemicKind, ReferenceSlot, RubriqueSlug } from '../types/editorial';
+import {
+  mapComment,
+  mapReply,
+  mapTopic,
+  type CercleReply,
+  type CercleTopic,
+  type ReaderComment,
+} from '../lib/communityService';
+import { DriveApiError, pingDriveBackend } from '../lib/driveClient';
+import type {
+  AppRoute,
+  ArticleSection,
+  EpistemicKind,
+  ReferenceSlot,
+  RubriqueSlug,
+} from '../types/editorial';
+import type { SitePagesContent } from '../types/siteContent';
+import {
+  blobToDataUrl,
+  compressImageFile,
+  formatFileSize,
+  type CompressedImageResult,
+} from '../utils/imageCompress';
 import { formatFrenchDate } from '../utils/storage';
+import { AdminModerationPanel } from '../components/AdminModerationPanel';
+import { AdminPagesEditor } from '../components/AdminPagesEditor';
 import { EpistemicTag } from '../components/EpistemicTag';
-import { RichTextParagraph } from '../components/RichTextContent';
 import { ResilientImage } from '../components/ResilientImage';
+import { RichTextParagraph } from '../components/RichTextContent';
 
 interface AdminViewProps {
   onNavigate: (route: AppRoute) => void;
-  onArticlesChanged: () => void;
+  onDataChanged: () => void;
+  sitePages: SitePagesContent;
 }
 
 const EPISTEMIC_LIST: EpistemicKind[] = [
@@ -67,7 +94,7 @@ const BUILTIN_IMAGES = [
 
 const DRAFT_BACKUP_KEY = 'les_enseignantes_admin_draft_backup_v1';
 
-function createBlankDraft(): FirestoreArticlePayload {
+function createBlankDraft(): ArticlePayload {
   return {
     slug: '',
     rubrique: 'botanique-et-plantes',
@@ -98,109 +125,170 @@ function createBlankDraft(): FirestoreArticlePayload {
   };
 }
 
-function formatAuthError(code?: string, message?: string): string {
-  switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return 'Adresse e-mail ou mot de passe incorrect.';
-    case 'auth/invalid-email':
-      return 'Veuillez saisir une adresse e-mail valide.';
-    case 'auth/operation-not-allowed':
-      return 'La connexion par e-mail et mot de passe n’est pas encore activée dans la console Firebase (Authentication → Sign-in method → E-mail/Mot de passe).';
-    case 'auth/too-many-requests':
-      return 'Trop de tentatives récentes. Patientez quelques instants avant de réessayer.';
-    case 'auth/network-request-failed':
-      return 'Connexion réseau impossible. Vérifiez votre accès Internet.';
-    default:
-      return message || 'Connexion impossible pour le moment.';
-  }
-}
+export const AdminView: React.FC<AdminViewProps> = ({
+  onNavigate,
+  onDataChanged,
+  sitePages,
+}) => {
+  const driveConfigured = isDriveConfigured();
 
-export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChanged }) => {
-  const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
+  // Session token is kept strictly in React memory (never persisted in localStorage/sessionStorage)
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
+  const [authorDisplayName, setAuthorDisplayName] = useState('BATCHO Maurice');
 
-  // Login form state (never hardcoded password)
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  // Access-code login form state (never hardcoded code)
+  const [accessCode, setAccessCode] = useState('');
+  const [showCode, setShowCode] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [copiedUid, setCopiedUid] = useState(false);
+  const [pingStatus, setPingStatus] = useState<'idle' | 'checking' | 'ok' | 'error'>('idle');
 
   // Dashboard state
+  const [activeTab, setActiveTab] = useState<'articles' | 'pages' | 'moderation'>('articles');
   const [articles, setArticles] = useState<StoredArticle[]>([]);
-  const [loadingArticles, setLoadingArticles] = useState(false);
+  const [editablePages, setEditablePages] = useState<SitePagesContent>(sitePages);
+  const [comments, setComments] = useState<ReaderComment[]>([]);
+  const [topics, setTopics] = useState<CercleTopic[]>([]);
+  const [replies, setReplies] = useState<CercleReply[]>([]);
+  const [loadingData, setLoadingData] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [migrating, setMigrating] = useState(false);
+  const [importingExamples, setImportingExamples] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Local backup recovery state
+  const [localBackup, setLocalBackup] = useState<{
+    editingId: string | null;
+    draft: ArticlePayload;
+    keywordsText: string;
+    savedAt: number;
+  } | null>(null);
+
+  // Phone image compression & direct Drive upload state
+  const [compressingImage, setCompressingImage] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [compressedImage, setCompressedImage] = useState<CompressedImageResult | null>(null);
+  const [imageCompressError, setImageCompressError] = useState('');
 
   // Editor state
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<FirestoreArticlePayload | null>(null);
+  const [draft, setDraft] = useState<ArticlePayload | null>(null);
   const [keywordsText, setKeywordsText] = useState('');
   const [previewMode, setPreviewMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [autoSaveNote, setAutoSaveNote] = useState('');
   const autoSaveTimerRef = useRef<number | null>(null);
+  const isSavingRef = useRef(false);
+  const editingIdRef = useRef<string | null>(null);
+  const pendingArticleIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-      setAuthError('');
-      if (!nextUser) {
-        setIsAuthorized(null);
-        setArticles([]);
-        return;
-      }
-      setIsAuthorized(null);
-      try {
-        const res = await checkAdminAuthorization(nextUser.uid);
-        setIsAuthorized(res.isAdmin);
-      } catch {
-        setIsAuthorized(false);
-      }
-    });
-    return unsub;
-  }, []);
-
-  const refreshArticles = async () => {
-    setLoadingArticles(true);
-    setErrorMessage('');
+  const readBackupFromStorage = () => {
     try {
-      const list = await fetchAllArticlesForAdmin();
-      setArticles(list);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? 'Impossible de charger les articles.' : String(err)
-      );
-    } finally {
-      setLoadingArticles(false);
+      const raw = window.localStorage.getItem(DRAFT_BACKUP_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.draft && typeof parsed.savedAt === 'number') {
+        return parsed as {
+          editingId: string | null;
+          draft: ArticlePayload;
+          keywordsText: string;
+          savedAt: number;
+        };
+      }
+      return null;
+    } catch {
+      return null;
     }
   };
 
   useEffect(() => {
-    if (isAuthorized === true) {
-      void refreshArticles();
-    }
-  }, [isAuthorized]);
+    editingIdRef.current = editingId;
+  }, [editingId]);
 
-  // Local safety backup + debounced Firestore auto-save for drafts
   useEffect(() => {
-    if (!draft || !isDirty || !user || !isAuthorized) return;
+    return () => {
+      if (compressedImage?.previewUrl) {
+        URL.revokeObjectURL(compressedImage.previewUrl);
+      }
+    };
+  }, [compressedImage]);
 
+  const handleSessionExpired = useCallback((message: string) => {
+    setSessionToken(null);
+    setSessionExpiresAt(null);
+    setDraft(null);
+    setEditingId(null);
+    setAuthError(message || 'Votre session a expiré. Veuillez saisir votre code d’accès à nouveau.');
+  }, []);
+
+  // Expire session locally if timer passes
+  useEffect(() => {
+    if (!sessionToken || !sessionExpiresAt) return;
+    const msLeft = sessionExpiresAt - Date.now();
+    if (msLeft <= 0) {
+      handleSessionExpired('Votre session a expiré. Veuillez vous reconnecter.');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      handleSessionExpired('Votre session a expiré par sécurité. Veuillez saisir votre code d’accès.');
+    }, msLeft);
+    return () => window.clearTimeout(timer);
+  }, [sessionToken, sessionExpiresAt, handleSessionExpired]);
+
+  const refreshAdminData = useCallback(
+    async (tokenToUse?: string) => {
+      const activeToken = tokenToUse ?? sessionToken;
+      if (!activeToken) return;
+      setLoadingData(true);
+      setErrorMessage('');
+      try {
+        const bundle = await fetchAdminDriveBundle(activeToken);
+        setArticles(bundle.articles);
+        setEditablePages(mergeSitePages(bundle.pages));
+        setComments(bundle.comments.map(mapComment));
+        setTopics(bundle.topics.map(mapTopic));
+        setReplies(bundle.replies.map(mapReply));
+      } catch (err) {
+        if (err instanceof DriveApiError && err.code === 'unauthorized') {
+          handleSessionExpired(err.message);
+          return;
+        }
+        setErrorMessage(
+          err instanceof Error
+            ? err.message
+            : 'Impossible de charger les données de votre Google Drive.'
+        );
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    [sessionToken, handleSessionExpired]
+  );
+
+  useEffect(() => {
+    if (sessionToken) {
+      setLocalBackup(readBackupFromStorage());
+      void refreshAdminData(sessionToken);
+    }
+  }, [sessionToken, refreshAdminData]);
+
+  // Local safety backup + debounced automatic save for drafts (mutex protected)
+  useEffect(() => {
+    if (!draft || !isDirty || !sessionToken) return;
+
+    const backupObj = {
+      editingId: editingIdRef.current,
+      draft,
+      keywordsText,
+      savedAt: Date.now(),
+    };
     try {
-      window.localStorage.setItem(
-        DRAFT_BACKUP_KEY,
-        JSON.stringify({ editingId, draft, keywordsText, savedAt: Date.now() })
-      );
+      window.localStorage.setItem(DRAFT_BACKUP_KEY, JSON.stringify(backupObj));
+      setLocalBackup(backupObj);
     } catch {
-      // Ignore localStorage quota issues
+      // Ignore storage quota issues
     }
 
     if (autoSaveTimerRef.current) {
@@ -208,68 +296,110 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
     }
 
     autoSaveTimerRef.current = window.setTimeout(async () => {
-      // Auto-save to Firestore strictly for drafts (never overwrite a live published article mid-edit)
+      if (isSavingRef.current) return;
+
       if (draft.status !== 'draft' || !draft.title.trim()) {
-        setAutoSaveNote('Sauvegarde locale active');
+        setAutoSaveNote('Copie locale enregistrée sur cet appareil');
         return;
       }
 
+      isSavingRef.current = true;
       try {
-        const payload: FirestoreArticlePayload = {
+        const payload: ArticlePayload = {
           ...draft,
-          slug: draft.slug.trim() || slugifyFrench(draft.title),
+          slug: slugifyFrench(draft.slug.trim() || draft.title),
           keywords: keywordsText
             .split(',')
             .map((k) => k.trim())
             .filter(Boolean),
           status: 'draft',
         };
-        if (editingId) {
-          await updateArticleInFirestore(editingId, payload);
-        } else {
-          const newId = slugifyFrench(payload.title) || `brouillon-${Date.now()}`;
-          const created = await createArticleInFirestore(newId, payload, user.uid);
-          setEditingId(created.id);
-        }
+        const targetId =
+          editingIdRef.current ||
+          pendingArticleIdRef.current ||
+          (pendingArticleIdRef.current = generateUniqueArticleId(payload.title));
+
+        const saved = await saveArticleViaDrive(sessionToken, targetId, payload);
+        editingIdRef.current = saved.id;
+        setEditingId(saved.id);
+        pendingArticleIdRef.current = null;
         setIsDirty(false);
         const nowStr = new Intl.DateTimeFormat('fr-FR', {
           hour: '2-digit',
           minute: '2-digit',
         }).format(new Date());
-        setAutoSaveNote(`Brouillon enregistré automatiquement à ${nowStr}`);
-        void refreshArticles();
-      } catch {
-        setAutoSaveNote('Sauvegarde automatique locale active (hors ligne ou erreur d’écriture)');
+        setAutoSaveNote(`Brouillon enregistré dans Google Drive à ${nowStr}`);
+        await refreshAdminData(sessionToken);
+      } catch (err) {
+        if (err instanceof DriveApiError && err.code === 'unauthorized') {
+          handleSessionExpired(err.message);
+          return;
+        }
+        setAutoSaveNote('Copie locale conservée (enregistrement Drive momentanément indisponible)');
+      } finally {
+        isSavingRef.current = false;
       }
-    }, 2500);
+    }, 3000);
 
     return () => {
       if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
     };
-  }, [draft, keywordsText, isDirty, editingId, user, isAuthorized]);
+  }, [draft, keywordsText, isDirty, sessionToken, refreshAdminData, handleSessionExpired]);
+
+  const handlePing = async () => {
+    setPingStatus('checking');
+    setAuthError('');
+    try {
+      const ok = await pingDriveBackend();
+      setPingStatus(ok ? 'ok' : 'error');
+    } catch (err) {
+      setPingStatus('error');
+      setAuthError(
+        err instanceof Error ? err.message : 'Impossible de joindre votre script Google Drive.'
+      );
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!accessCode.trim()) return;
     setAuthError('');
     setAuthBusy(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
-      setPassword('');
+      const res = await loginAdminWithCode(accessCode.trim());
+      setSessionToken(res.token);
+      setSessionExpiresAt(res.expiresAt);
+      setAuthorDisplayName(res.authorName || 'BATCHO Maurice');
+      setAccessCode('');
+      setPingStatus('idle');
     } catch (err) {
-      const firebaseErr = err as { code?: string; message?: string };
-      setAuthError(formatAuthError(firebaseErr.code, firebaseErr.message));
+      setAuthError(
+        err instanceof Error ? err.message : 'Code d’accès incorrect ou connexion impossible.'
+      );
     } finally {
       setAuthBusy(false);
     }
   };
 
   const handleLogout = async () => {
+    const token = sessionToken;
     setDraft(null);
     setEditingId(null);
-    await signOut(auth);
+    setSessionToken(null);
+    setSessionExpiresAt(null);
+    setArticles([]);
+    setComments([]);
+    setTopics([]);
+    setReplies([]);
+    if (token) {
+      await logoutAdminSession(token);
+    }
   };
 
   const openNewDraft = () => {
+    if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
+    editingIdRef.current = null;
+    pendingArticleIdRef.current = null;
     setEditingId(null);
     setDraft(createBlankDraft());
     setKeywordsText('');
@@ -277,9 +407,34 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
     setIsDirty(false);
     setAutoSaveNote('');
     setStatusMessage('');
+    setActiveTab('articles');
+  };
+
+  const resumeLocalBackup = () => {
+    const found = localBackup || readBackupFromStorage();
+    if (!found) return;
+    if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
+    editingIdRef.current = found.editingId;
+    pendingArticleIdRef.current = null;
+    setEditingId(found.editingId);
+    setDraft(found.draft);
+    setKeywordsText(found.keywordsText || '');
+    setPreviewMode(false);
+    setIsDirty(true);
+    setActiveTab('articles');
+    setAutoSaveNote('Copie locale récupérée — pensez à enregistrer.');
+    setStatusMessage('Votre texte non enregistré a bien été restauré.');
+  };
+
+  const discardLocalBackup = () => {
+    window.localStorage.removeItem(DRAFT_BACKUP_KEY);
+    setLocalBackup(null);
   };
 
   const openEditArticle = (art: StoredArticle) => {
+    if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
+    editingIdRef.current = art.id;
+    pendingArticleIdRef.current = null;
     setEditingId(art.id);
     setDraft({
       slug: art.slug,
@@ -315,26 +470,34 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
     setIsDirty(false);
     setAutoSaveNote('');
     setStatusMessage('');
+    setActiveTab('articles');
   };
 
-  const mutateDraft = (updater: (prev: FirestoreArticlePayload) => FirestoreArticlePayload) => {
+  const mutateDraft = (updater: (prev: ArticlePayload) => ArticlePayload) => {
     setDraft((prev) => (prev ? updater(prev) : prev));
     setIsDirty(true);
     setAutoSaveNote('Modifications non enregistrées…');
   };
 
   const saveArticle = async (targetStatus: 'draft' | 'published') => {
-    if (!draft || !user) return;
+    if (!draft || !sessionToken || isSavingRef.current) return;
     if (!draft.title.trim()) {
       setErrorMessage('Le titre de l’article est obligatoire.');
       return;
     }
+
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+
+    isSavingRef.current = true;
     setSaving(true);
     setErrorMessage('');
     setStatusMessage('');
 
     try {
-      const payload: FirestoreArticlePayload = {
+      const payload: ArticlePayload = {
         ...draft,
         slug: slugifyFrench(draft.slug.trim() || draft.title),
         keywords: keywordsText
@@ -344,89 +507,164 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
         status: targetStatus,
       };
 
-      if (editingId) {
-        await updateArticleInFirestore(editingId, payload);
-      } else {
-        const newId = slugifyFrench(payload.title) || `article-${Date.now()}`;
-        const created = await createArticleInFirestore(newId, payload, user.uid);
-        setEditingId(created.id);
-      }
+      const targetId =
+        editingIdRef.current ||
+        pendingArticleIdRef.current ||
+        (pendingArticleIdRef.current = generateUniqueArticleId(payload.title));
+
+      const saved = await saveArticleViaDrive(sessionToken, targetId, payload);
+      editingIdRef.current = saved.id;
+      setEditingId(saved.id);
+      pendingArticleIdRef.current = null;
 
       setDraft({ ...payload });
       setIsDirty(false);
       window.localStorage.removeItem(DRAFT_BACKUP_KEY);
+      setLocalBackup(null);
       setStatusMessage(
         targetStatus === 'published'
-          ? 'Article publié avec succès.'
-          : 'Brouillon enregistré avec succès.'
+          ? 'Article publié dans votre Google Drive et visible sur le site.'
+          : 'Brouillon enregistré dans votre Google Drive.'
       );
       setAutoSaveNote(
         targetStatus === 'published' ? 'Publié et visible par les lecteurs' : 'Brouillon enregistré'
       );
-      await refreshArticles();
-      onArticlesChanged();
-    } catch {
+      await refreshAdminData(sessionToken);
+      onDataChanged();
+    } catch (err) {
+      if (err instanceof DriveApiError && err.code === 'unauthorized') {
+        handleSessionExpired(err.message);
+        return;
+      }
       setErrorMessage(
-        'Enregistrement refusé. Vérifiez que votre UID est autorisé dans la base Firestore.'
+        err instanceof Error ? err.message : 'Enregistrement impossible pour le moment.'
       );
     } finally {
+      isSavingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleTogglePublish = async (art: StoredArticle) => {
+    if (!sessionToken) return;
     setErrorMessage('');
     setStatusMessage('');
     const nextStatus = art.status === 'published' ? 'draft' : 'published';
     try {
-      await setArticleStatusInFirestore(art.id, art, nextStatus);
+      await setArticleStatusViaDrive(sessionToken, art, nextStatus);
       setStatusMessage(
-        nextStatus === 'published' ? `« ${art.title} » est publié.` : `« ${art.title} » est dépublié.`
+        nextStatus === 'published'
+          ? `« ${art.title} » est désormais publié.`
+          : `« ${art.title} » a été repassé en brouillon.`
       );
-      await refreshArticles();
-      onArticlesChanged();
-    } catch {
+      await refreshAdminData(sessionToken);
+      onDataChanged();
+    } catch (err) {
+      if (err instanceof DriveApiError && err.code === 'unauthorized') {
+        handleSessionExpired(err.message);
+        return;
+      }
       setErrorMessage('Impossible de modifier le statut de cet article.');
     }
   };
 
   const handleDelete = async (id: string) => {
+    if (!sessionToken) return;
     setErrorMessage('');
     setStatusMessage('');
     try {
-      await deleteArticleFromFirestore(id);
+      await deleteArticleViaDrive(sessionToken, id);
       setConfirmDeleteId(null);
       if (editingId === id) {
         setDraft(null);
         setEditingId(null);
+        editingIdRef.current = null;
       }
       setStatusMessage('Article supprimé.');
-      await refreshArticles();
-      onArticlesChanged();
-    } catch {
+      await refreshAdminData(sessionToken);
+      onDataChanged();
+    } catch (err) {
+      if (err instanceof DriveApiError && err.code === 'unauthorized') {
+        handleSessionExpired(err.message);
+        return;
+      }
       setErrorMessage('Impossible de supprimer cet article.');
     }
   };
 
-  const handleMigrateExamples = async () => {
-    if (!user) return;
-    setMigrating(true);
+  const handleImportExamples = async () => {
+    if (!sessionToken) return;
+    setImportingExamples(true);
     setErrorMessage('');
     setStatusMessage('');
     try {
       const existingIds = new Set(articles.map((a) => a.id));
-      const count = await migrateExampleArticlesToFirestore(user.uid, existingIds);
+      const count = await importExampleArticlesViaDrive(sessionToken, existingIds);
       if (count === 0) {
-        setStatusMessage('Tous les articles d’exemple sont déjà présents dans Firestore.');
+        setStatusMessage('Les articles d’exemple sont déjà présents dans votre Drive.');
       } else {
-        setStatusMessage(`${count} article(s) d’exemple migré(s) vers Firestore.`);
+        setStatusMessage(`${count} article(s) d’exemple ajouté(s) dans votre Google Drive.`);
       }
-      await refreshArticles();
-      onArticlesChanged();
-    } catch {
-      setErrorMessage('Échec de la migration des exemples vers Firestore.');
+      await refreshAdminData(sessionToken);
+      onDataChanged();
+    } catch (err) {
+      if (err instanceof DriveApiError && err.code === 'unauthorized') {
+        handleSessionExpired(err.message);
+        return;
+      }
+      setErrorMessage('Impossible d’importer les exemples pour le moment.');
     } finally {
-      setMigrating(false);
+      setImportingExamples(false);
+    }
+  };
+
+  const handlePhoneImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImageCompressError('');
+    setCompressingImage(true);
+    try {
+      const result = await compressImageFile(file, { maxWidth: 1280, quality: 0.78 });
+      setCompressedImage((prev) => {
+        if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+        return result;
+      });
+    } catch (err) {
+      setImageCompressError(
+        err instanceof Error ? err.message : 'Impossible de compresser cette photo.'
+      );
+    } finally {
+      setCompressingImage(false);
+    }
+  };
+
+  const handleUploadCompressedToDrive = async () => {
+    if (!compressedImage || !sessionToken) return;
+    setUploadingImage(true);
+    setImageCompressError('');
+    try {
+      const dataUrl = await blobToDataUrl(compressedImage.blob);
+      const uploaded = await uploadImageViaDrive(sessionToken, {
+        dataUrl,
+        fileName: compressedImage.fileName,
+      });
+      mutateDraft((prev) => ({
+        ...prev,
+        image: uploaded.url,
+        isAiGenerated: false,
+      }));
+      setStatusMessage('Photo enregistrée dans votre dossier Google Drive et liée à l’article.');
+    } catch (err) {
+      if (err instanceof DriveApiError && err.code === 'unauthorized') {
+        handleSessionExpired(err.message);
+        return;
+      }
+      setImageCompressError(
+        err instanceof Error ? err.message : 'Impossible d’envoyer cette image vers Google Drive.'
+      );
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -435,87 +673,126 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
       const nextSections = [...prev.sections];
       const sec = nextSections[sectionIdx];
       const currentText = sec.paragraphs.join('\n\n');
-      const addition = currentText ? `${currentText} ${tokenStart}${fallback}${tokenEnd}` : `${tokenStart}${fallback}${tokenEnd}`;
+      const addition = currentText
+        ? `${currentText} ${tokenStart}${fallback}${tokenEnd}`
+        : `${tokenStart}${fallback}${tokenEnd}`;
       nextSections[sectionIdx] = { ...sec, paragraphs: [addition] };
       return { ...prev, sections: nextSections };
     });
   };
 
-  const handleCopyUid = async () => {
-    if (!user) return;
-    try {
-      await navigator.clipboard.writeText(user.uid);
-      setCopiedUid(true);
-      setTimeout(() => setCopiedUid(false), 2000);
-    } catch {
-      setCopiedUid(false);
-    }
-  };
+  const moderationAlertCount =
+    comments.filter((c) => c.status === 'pending' || c.reportsCount > 0).length +
+    topics.filter((t) => t.status === 'pending' || t.reportsCount > 0).length +
+    replies.filter((r) => r.status === 'pending' || r.reportsCount > 0).length;
 
-  // Loading auth state
-  if (!authReady) {
+  const remainingMinutes = sessionExpiresAt
+    ? Math.max(1, Math.round((sessionExpiresAt - Date.now()) / 60000))
+    : null;
+
+  // ─── Setup notice if VITE_APPS_SCRIPT_URL is not yet configured ────────────
+  if (!driveConfigured) {
     return (
-      <div className="max-w-lg mx-auto px-4 py-24 text-center text-[15px] text-[#4A544C]">
-        Vérification de la session…
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 md:py-24">
+        <div className="border border-[#E8DCC4] bg-[#F2EBD9]/50 p-7 sm:p-9 space-y-5">
+          <div className="space-y-2">
+            <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
+              Configuration initiale
+            </p>
+            <h1 className="font-serif text-[34px] leading-tight text-[#1F3D2B]">
+              Connecter votre dossier Google Drive
+            </h1>
+            <p className="text-[15px] text-[#4A544C] leading-relaxed">
+              Le site est prêt à enregistrer vos articles, les textes de toutes les pages et les
+              commentaires dans un dossier privé de votre Google Drive. Il suffit de coller
+              l’adresse de votre script Google Apps Script.
+            </p>
+          </div>
+
+          <ol className="list-decimal pl-5 space-y-2.5 text-[14px] text-[#1C241E] leading-relaxed">
+            <li>
+              Ouvrez <strong>script.google.com</strong> avec votre compte Google et créez un
+              nouveau projet.
+            </li>
+            <li>
+              Copiez le contenu du fichier <strong>google-apps-script/Code.gs</strong> dans
+              l’éditeur, puis enregistrez.
+            </li>
+            <li>
+              Dans <strong>Paramètres du projet → Propriétés du script</strong>, ajoutez la clé{' '}
+              <strong>ADMIN_ACCESS_CODE</strong> avec votre code secret personnel (jamais inscrit
+              dans le site).
+            </li>
+            <li>
+              Exécutez une fois la fonction <strong>initialiserDossierDrive</strong> pour créer le
+              dossier privé dans votre Drive.
+            </li>
+            <li>
+              Cliquez sur <strong>Déployer → Nouveau déploiement → Application Web</strong>{' '}
+              (Exécuter en tant que : <strong>Moi</strong> ; Qui a accès :{' '}
+              <strong>Tout le monde</strong>).
+            </li>
+            <li>
+              Ajoutez l’adresse obtenue (finissant par <strong>/exec</strong>) dans le réglage{' '}
+              <strong>VITE_APPS_SCRIPT_URL</strong> de votre site, puis republiez.
+            </li>
+          </ol>
+
+          <button
+            type="button"
+            onClick={() => onNavigate({ view: 'home' })}
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 border border-[#1F3D2B]/35 hover:border-[#1F3D2B] text-[#1F3D2B] text-[13px] font-medium cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Retour au magazine</span>
+          </button>
+        </div>
       </div>
     );
   }
 
-  // Signed-out: Clean Email + Password Login (NO public signup!)
-  if (!user) {
+  // ─── Signed-out: Access Code login (verified server-side in Google Apps Script) ─
+  if (!sessionToken) {
     return (
       <div className="max-w-md mx-auto px-4 sm:px-6 py-16 md:py-24">
         <div className="border border-[#E8DCC4] bg-[#F2EBD9]/45 p-7 sm:p-9 space-y-6">
           <div className="space-y-2">
-            <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
-              Espace privé
+            <p className="inline-flex items-center gap-1.5 text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Espace privé</span>
             </p>
             <h1 className="font-serif text-[36px] leading-tight text-[#1F3D2B]">
-              Administration
+              Administrateur
             </h1>
             <p className="text-[14px] text-[#4A544C] leading-relaxed">
-              Connexion réservée à l’administrateur autorisé de Les Enseignantes Silencieuses.
-              Aucune inscription publique n’est ouverte.
+              Saisissez votre code d’accès personnel. Il est vérifié directement par votre script
+              Google Drive privé et n’est jamais enregistré dans le site.
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="admin-email" className="block text-[13px] font-medium text-[#1F3D2B]">
-                Adresse e-mail
-              </label>
-              <input
-                id="admin-email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-[#FAF7F0] border border-[#E8DCC4] text-[15px] text-[#1C241E] focus:outline-none focus:border-[#1F3D2B]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="admin-password" className="block text-[13px] font-medium text-[#1F3D2B]">
-                Mot de passe
+              <label htmlFor="admin-access-code" className="block text-[13px] font-medium text-[#1F3D2B]">
+                Code d’accès
               </label>
               <div className="relative">
                 <input
-                  id="admin-password"
-                  type={showPassword ? 'text' : 'password'}
+                  id="admin-access-code"
+                  type={showCode ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  value={accessCode}
+                  onChange={(e) => setAccessCode(e.target.value)}
+                  placeholder="Votre code secret"
                   className="w-full px-3.5 py-2.5 pr-11 bg-[#FAF7F0] border border-[#E8DCC4] text-[15px] text-[#1C241E] focus:outline-none focus:border-[#1F3D2B]"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  onClick={() => setShowCode((s) => !s)}
+                  aria-label={showCode ? 'Masquer le code' : 'Afficher le code'}
                   className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#4A544C] hover:text-[#1F3D2B] cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
@@ -531,97 +808,30 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
               disabled={authBusy}
               className="w-full py-3 bg-[#1F3D2B] hover:bg-[#152A1D] disabled:opacity-60 text-[#FAF7F0] text-[14px] font-medium transition-colors cursor-pointer"
             >
-              {authBusy ? 'Connexion…' : 'Se connecter'}
+              {authBusy ? 'Vérification…' : 'Ouvrir l’administration'}
             </button>
           </form>
 
-          <button
-            type="button"
-            onClick={() => onNavigate({ view: 'home' })}
-            className="inline-flex items-center gap-1.5 text-[13px] text-[#6B4A33] hover:text-[#1F3D2B] cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Retour au magazine</span>
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // Signed in, checking admin allowlist
-  if (isAuthorized === null) {
-    return (
-      <div className="max-w-lg mx-auto px-4 py-24 text-center text-[15px] text-[#4A544C]">
-        Vérification de votre autorisation administrateur…
-      </div>
-    );
-  }
-
-  // Signed in, UID not yet present in /admins/{uid}
-  if (!isAuthorized) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 md:py-24 space-y-6">
-        <div className="border border-[#6B4A33]/35 bg-[#F2EBD9]/55 p-7 sm:p-9 space-y-5">
-          <div className="space-y-2">
-            <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
-              Autorisation requise
-            </p>
-            <h1 className="font-serif text-[34px] text-[#1F3D2B]">
-              Votre compte n’est pas encore autorisé à écrire
-            </h1>
-            <p className="text-[14px] text-[#1C241E] leading-relaxed">
-              Les règles de sécurité Firestore bloquent toute écriture tant que votre identifiant
-              unique (UID) n’est pas enregistré dans la collection <code className="px-1 bg-[#FAF7F0]">admins</code>.
-            </p>
-          </div>
-
-          <div className="p-4 bg-[#FAF7F0] border border-[#E8DCC4] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[12px] text-[#6B4A33]">Votre UID Firebase</p>
-              <p className="font-mono text-[13px] text-[#1F3D2B] break-all select-all">
-                {user.uid}
-              </p>
-            </div>
+          <div className="pt-2 border-t border-[#E8DCC4] flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              onClick={handleCopyUid}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 border border-[#1F3D2B]/30 hover:border-[#1F3D2B] text-[12px] font-medium text-[#1F3D2B] shrink-0 cursor-pointer"
+              onClick={() => onNavigate({ view: 'home' })}
+              className="inline-flex items-center gap-1.5 text-[13px] text-[#6B4A33] hover:text-[#1F3D2B] cursor-pointer"
             >
-              {copiedUid ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedUid ? 'UID copié' : 'Copier l’UID'}</span>
-            </button>
-          </div>
-
-          <ol className="list-decimal pl-5 space-y-2 text-[14px] text-[#1C241E] leading-relaxed">
-            <li>
-              Ouvrez la base Firestore du projet <strong>{firebaseProjectInfo.projectId}</strong>{' '}
-              (base <strong>{firebaseProjectInfo.databaseId}</strong>).
-            </li>
-            <li>
-              Créez la collection <strong>admins</strong>, avec un document dont l’ID est votre UID
-              ci-dessus.
-            </li>
-            <li>
-              Ajoutez deux champs : <strong>name</strong> = <em>BATCHO Maurice</em> (string) et{' '}
-              <strong>role</strong> = <em>admin</em> (string), puis rechargez cette page.
-            </li>
-          </ol>
-
-          <div className="pt-2 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-5 py-2.5 bg-[#1F3D2B] text-[#FAF7F0] text-[13px] font-medium hover:bg-[#152A1D] cursor-pointer"
-            >
-              Vérifier à nouveau
+              <ArrowLeft className="w-4 h-4" />
+              <span>Retour au magazine</span>
             </button>
             <button
               type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#E8DCC4] text-[#4A544C] hover:text-[#1F3D2B] text-[13px] font-medium cursor-pointer"
+              onClick={() => void handlePing()}
+              disabled={pingStatus === 'checking'}
+              className="text-[12px] text-[#4A544C] hover:text-[#1F3D2B] underline decoration-[#B8963E]/60 cursor-pointer"
             >
-              <LogOut className="w-4 h-4" />
-              <span>Se déconnecter</span>
+              {pingStatus === 'checking'
+                ? 'Vérification…'
+                : pingStatus === 'ok'
+                  ? 'Script Drive joignable'
+                  : 'Tester la connexion'}
             </button>
           </div>
         </div>
@@ -629,20 +839,20 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
     );
   }
 
-  // Authorized Admin Dashboard ("BATCHO Maurice")
+  // ─── Authenticated Dashboard ("BATCHO Maurice") ────────────────────────────
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14 space-y-8">
-      {/* Top Bar */}
       <header className="pb-6 border-b border-[#E8DCC4] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div className="space-y-1">
           <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
             Tableau de bord sécurisé
           </p>
           <h1 className="font-serif text-[36px] md:text-[44px] leading-tight text-[#1F3D2B]">
-            BATCHO Maurice
+            {authorDisplayName}
           </h1>
           <p className="text-[13px] text-[#4A544C]">
-            Connecté · Seul votre UID autorisé peut créer, modifier, publier ou supprimer.
+            Connecté à votre dossier Google Drive privé
+            {remainingMinutes ? ` · Expiration automatique dans environ ${remainingMinutes} min` : ''}
           </p>
         </div>
 
@@ -658,17 +868,17 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
 
           <button
             type="button"
-            onClick={handleMigrateExamples}
-            disabled={migrating}
+            onClick={() => void handleImportExamples()}
+            disabled={importingExamples}
             className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#1F3D2B]/30 hover:border-[#1F3D2B] text-[#1F3D2B] text-[13px] font-medium disabled:opacity-60 cursor-pointer"
           >
             <Database className="w-4 h-4 text-[#7F631F]" />
-            <span>{migrating ? 'Migration…' : 'Importer les exemples'}</span>
+            <span>{importingExamples ? 'Import en cours…' : 'Importer les exemples'}</span>
           </button>
 
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => void handleLogout()}
             className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#E8DCC4] text-[#4A544C] hover:text-[#1F3D2B] text-[13px] font-medium cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
@@ -676,6 +886,90 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
           </button>
         </div>
       </header>
+
+      {/* Main Navigation Tabs */}
+      {!draft && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#E8DCC4] pb-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab('articles')}
+            className={`px-4 py-2.5 text-[13px] font-medium border transition-colors cursor-pointer ${
+              activeTab === 'articles'
+                ? 'bg-[#1F3D2B] text-[#FAF7F0] border-[#1F3D2B]'
+                : 'border-[#E8DCC4] text-[#4A544C] hover:border-[#1F3D2B]/45 hover:text-[#1F3D2B]'
+            }`}
+          >
+            Articles ({articles.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('pages')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium border transition-colors cursor-pointer ${
+              activeTab === 'pages'
+                ? 'bg-[#1F3D2B] text-[#FAF7F0] border-[#1F3D2B]'
+                : 'border-[#E8DCC4] text-[#4A544C] hover:border-[#1F3D2B]/45 hover:text-[#1F3D2B]'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>Pages du site</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('moderation')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium border transition-colors cursor-pointer ${
+              activeTab === 'moderation'
+                ? 'bg-[#1F3D2B] text-[#FAF7F0] border-[#1F3D2B]'
+                : 'border-[#E8DCC4] text-[#4A544C] hover:border-[#1F3D2B]/45 hover:text-[#1F3D2B]'
+            }`}
+          >
+            <MessageSquareText className="w-4 h-4" />
+            <span>Commentaires &amp; Cercle</span>
+            {moderationAlertCount > 0 && (
+              <span className="text-[11px] font-semibold px-1.5 py-0.5 bg-[#D6B866] text-[#152A1D]">
+                {moderationAlertCount}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* Local backup recovery banner */}
+      {!draft && localBackup && activeTab === 'articles' && (
+        <div className="p-4 sm:p-5 border border-[#B8963E]/60 bg-[#FAF7F0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-[14px] font-medium text-[#1F3D2B]">
+              Un texte non enregistré a été conservé sur cet appareil
+              {localBackup.draft.title ? ` : « ${localBackup.draft.title} »` : '.'}
+            </p>
+            <p className="text-[12px] text-[#6B4A33]">
+              Dernière copie locale le{' '}
+              {new Intl.DateTimeFormat('fr-FR', {
+                day: 'numeric',
+                month: 'long',
+                hour: '2-digit',
+                minute: '2-digit',
+              }).format(new Date(localBackup.savedAt))}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={resumeLocalBackup}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1F3D2B] hover:bg-[#152A1D] text-[#FAF7F0] text-[13px] font-medium cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reprendre l’écriture</span>
+            </button>
+            <button
+              type="button"
+              onClick={discardLocalBackup}
+              className="px-3 py-2 border border-[#E8DCC4] text-[#4A544C] hover:text-[#7A271A] text-[12px] cursor-pointer"
+            >
+              Ignorer
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Feedback banners */}
       {statusMessage && (
@@ -689,8 +983,29 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
         </div>
       )}
 
-      {/* Editor View */}
-      {draft ? (
+      {/* Tab Content */}
+      {!draft && activeTab === 'pages' ? (
+        <AdminPagesEditor
+          sessionToken={sessionToken}
+          initialPages={editablePages}
+          onPagesSaved={(nextPages) => {
+            setEditablePages(nextPages);
+            onDataChanged();
+          }}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : !draft && activeTab === 'moderation' ? (
+        <AdminModerationPanel
+          sessionToken={sessionToken}
+          comments={comments}
+          topics={topics}
+          replies={replies}
+          loading={loadingData}
+          onRefresh={() => refreshAdminData(sessionToken)}
+          onNavigate={onNavigate}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : draft ? (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E8DCC4]">
             <div className="flex items-center gap-3">
@@ -723,7 +1038,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => saveArticle('draft')}
+                onClick={() => void saveArticle('draft')}
                 className="inline-flex items-center gap-1.5 px-4 py-2 border border-[#E8DCC4] bg-[#FAF7F0] text-[#1F3D2B] hover:border-[#1F3D2B] text-[13px] font-medium cursor-pointer"
               >
                 <Save className="w-4 h-4" />
@@ -732,7 +1047,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => saveArticle('published')}
+                onClick={() => void saveArticle('published')}
                 className="px-4 py-2 bg-[#1F3D2B] hover:bg-[#152A1D] text-[#FAF7F0] text-[13px] font-medium cursor-pointer"
               >
                 {draft.status === 'published' ? 'Mettre à jour' : 'Publier'}
@@ -741,7 +1056,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
           </div>
 
           {previewMode ? (
-            /* Live Preview */
             <div className="max-w-3xl mx-auto border border-[#E8DCC4] bg-[#FAF7F0] p-6 sm:p-10 space-y-6">
               <p className="text-[12px] uppercase tracking-[0.14em] text-[#7F631F]">
                 Aperçu avant publication ({draft.status === 'published' ? 'Publié' : 'Brouillon'})
@@ -799,7 +1113,10 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
                   <ul className="space-y-1.5 text-[14px] text-[#4A544C]">
                     {draft.references.map((r, i) => (
                       <li key={i}>
-                        <strong>{i + 1}. {r.label}</strong> — {r.note}
+                        <strong>
+                          {i + 1}. {r.label}
+                        </strong>{' '}
+                        — {r.note}
                       </li>
                     ))}
                   </ul>
@@ -807,7 +1124,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
               )}
             </div>
           ) : (
-            /* Editor Form */
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
               <div className="lg:col-span-8 space-y-6">
                 <div className="space-y-1.5">
@@ -942,7 +1258,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
                         className="w-full px-3 py-2 bg-[#FAF7F0] border border-[#E8DCC4] text-[15px] font-medium"
                       />
 
-                      {/* Simple rich-text formatting toolbar */}
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
@@ -1120,7 +1435,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
 
                   <div className="space-y-1">
                     <label className="text-[12px] font-medium text-[#6B4A33]">
-                      Adresse lisible (slug)
+                      Adresse web de l’article
                     </label>
                     <input
                       type="text"
@@ -1240,9 +1555,9 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
                     />
                   </div>
 
-                  <div className="space-y-2 pt-2 border-t border-[#E8DCC4]">
+                  <div className="space-y-2.5 pt-2 border-t border-[#E8DCC4]">
                     <label className="text-[12px] font-medium text-[#6B4A33]">
-                      Image principale (bibliothèque intégrée ou URL HTTPS)
+                      Image principale (bibliothèque, Drive ou lien)
                     </label>
                     <select
                       value={BUILTIN_IMAGES.some((b) => b.url === draft.image) ? draft.image : ''}
@@ -1257,7 +1572,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
                       }}
                       className="w-full px-3 py-2 bg-[#FAF7F0] border border-[#E8DCC4] text-[13px]"
                     >
-                      <option value="">URL personnalisée…</option>
+                      <option value="">Lien d’image personnalisé…</option>
                       {BUILTIN_IMAGES.map((img) => (
                         <option key={img.url} value={img.url}>
                           {img.label}
@@ -1266,20 +1581,74 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
                     </select>
                     <input
                       type="text"
-                      placeholder="https://... ou /src/assets/images/..."
+                      placeholder="https://... (adresse sécurisée de l’image)"
                       value={draft.image}
                       onChange={(e) => mutateDraft((prev) => ({ ...prev, image: e.target.value }))}
                       className="w-full px-3 py-2 bg-[#FAF7F0] border border-[#E8DCC4] text-[12px]"
                     />
                     <input
                       type="text"
-                      placeholder="Description de l’image (alt)"
+                      placeholder="Courte description de l’image"
                       value={draft.imageAlt}
                       onChange={(e) =>
                         mutateDraft((prev) => ({ ...prev, imageAlt: e.target.value }))
                       }
                       className="w-full px-3 py-2 bg-[#FAF7F0] border border-[#E8DCC4] text-[13px]"
                     />
+
+                    {/* Phone image compressor + direct Google Drive upload */}
+                    <div className="p-3 border border-[#E8DCC4] bg-[#FAF7F0] space-y-2.5">
+                      <p className="text-[12px] font-medium text-[#1F3D2B]">
+                        Ajouter une photo depuis mon téléphone
+                      </p>
+                      <label className="inline-flex items-center gap-2 px-3 py-2 border border-[#1F3D2B]/35 hover:border-[#1F3D2B] text-[#1F3D2B] text-[12px] font-medium cursor-pointer w-full justify-center">
+                        <ImagePlus className="w-4 h-4 text-[#7F631F]" />
+                        <span>
+                          {compressingImage ? 'Compression…' : 'Choisir et compresser une photo'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={(e) => void handlePhoneImageSelect(e)}
+                        />
+                      </label>
+                      {imageCompressError && (
+                        <p className="text-[12px] text-[#7A271A]">{imageCompressError}</p>
+                      )}
+                      {compressedImage && (
+                        <div className="space-y-2">
+                          <img
+                            src={compressedImage.previewUrl}
+                            alt="Aperçu compressé"
+                            className="w-full aspect-[16/9] object-cover border border-[#E8DCC4]"
+                          />
+                          <p className="text-[11px] text-[#4A544C]">
+                            Poids réduit : <strong>{formatFileSize(compressedImage.originalBytes)}</strong> →{' '}
+                            <strong>{formatFileSize(compressedImage.compressedBytes)}</strong> ({compressedImage.width}×{compressedImage.height}px)
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={uploadingImage}
+                              onClick={() => void handleUploadCompressedToDrive()}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1F3D2B] hover:bg-[#152A1D] disabled:opacity-60 text-[#FAF7F0] text-[12px] font-medium cursor-pointer"
+                            >
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{uploadingImage ? 'Envoi…' : 'Envoyer vers mon Drive'}</span>
+                            </button>
+                            <a
+                              href={compressedImage.previewUrl}
+                              download={compressedImage.fileName}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E8DCC4] text-[#4A544C] hover:text-[#1F3D2B] text-[12px]"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Télécharger</span>
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <div className="space-y-2 pt-2 border-t border-[#E8DCC4] text-[13px]">
@@ -1323,18 +1692,17 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
           )}
         </div>
       ) : (
-        /* Article List */
         <section className="space-y-4">
-          {loadingArticles ? (
-            <p className="py-12 text-center text-[#4A544C]">Chargement des articles…</p>
+          {loadingData ? (
+            <p className="py-12 text-center text-[#4A544C]">Chargement de vos articles…</p>
           ) : articles.length === 0 ? (
             <div className="py-14 px-6 border border-[#E8DCC4] bg-[#F2EBD9]/40 text-center space-y-4">
               <p className="font-serif text-[26px] text-[#1F3D2B]">
-                Aucun article dans Firestore pour le moment
+                Aucun article enregistré dans votre Drive pour le moment
               </p>
               <p className="text-[14px] text-[#4A544C] max-w-md mx-auto">
-                Cliquez sur <strong>« Importer les exemples »</strong> pour migrer les 6 articles
-                d’exemple vers votre base sécurisée, ou créez votre premier article.
+                Cliquez sur <strong>« Importer les exemples »</strong> pour copier les 6 articles
+                de départ dans votre dossier Google Drive, ou créez votre premier article.
               </p>
             </div>
           ) : (
@@ -1380,7 +1748,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleTogglePublish(art)}
+                      onClick={() => void handleTogglePublish(art)}
                       className="px-3.5 py-2 border border-[#E8DCC4] hover:border-[#1F3D2B] text-[#1F3D2B] text-[12px] font-medium cursor-pointer"
                     >
                       {art.status === 'published' ? 'Dépublier' : 'Publier'}
@@ -1398,7 +1766,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onNavigate, onArticlesChan
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => handleDelete(art.id)}
+                          onClick={() => void handleDelete(art.id)}
                           className="px-3 py-2 bg-[#7A271A] text-white text-[12px] font-medium cursor-pointer"
                         >
                           Confirmer

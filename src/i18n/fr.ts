@@ -85,10 +85,10 @@ export const fr = {
   cercle: {
     title: 'Le Cercle des Curieux',
     subtitle: 'Espace d’échange et de découvertes entre lecteurs',
-    comingSoon: 'Cet espace de discussion ouvrira bientôt.',
+    comingSoon: 'Proposez un sujet ou répondez aux échanges en cours. Chaque message est relu avant publication.',
   },
   comments: {
     title: 'La Parole aux Lecteurs',
-    comingSoon: 'Les commentaires des lecteurs seront bientôt disponibles.',
+    comingSoon: 'Partagez votre réflexion en toute simplicité, sans adresse e-mail obligatoire.',
   },
 } as const;

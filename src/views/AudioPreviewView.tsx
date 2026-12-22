@@ -3,15 +3,18 @@ import { Headphones, Upload } from 'lucide-react';
 import { AUDIO_SUBCATEGORIES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AudioSubSlug, LocalAudioTrack } from '../types/editorial';
+import type { SitePagesContent } from '../types/siteContent';
 
 interface AudioPreviewViewProps {
   activeTrack: LocalAudioTrack | null;
   onPlayLocalTrack: (track: LocalAudioTrack) => void;
+  content?: SitePagesContent['audio'];
 }
 
 export const AudioPreviewView: React.FC<AudioPreviewViewProps> = ({
   activeTrack,
   onPlayLocalTrack,
+  content,
 }) => {
   const [selectedSub, setSelectedSub] = useState<AudioSubSlug>('pensees-du-jour');
 
@@ -37,11 +40,11 @@ export const AudioPreviewView: React.FC<AudioPreviewViewProps> = ({
           <span>Espace audio exclusif de l’auteur</span>
         </div>
         <h1 className="font-serif text-[38px] md:text-[52px] leading-[1.08] text-[#1F3D2B]">
-          {fr.audio.title}
+          {content?.title || fr.audio.title}
         </h1>
         <p className="text-[16px] text-[#4A544C] leading-[1.72] max-w-2xl">
-          Seul Maurice BATCHO publie dans cet espace vocal. La lecture continue librement pendant
-          votre navigation entre les articles et les rubriques.
+          {content?.subtitle ||
+            'Seul Maurice BATCHO publie dans cet espace vocal. La lecture continue librement pendant votre navigation entre les articles et les rubriques.'}
         </p>
       </header>
 
@@ -94,7 +97,9 @@ export const AudioPreviewView: React.FC<AudioPreviewViewProps> = ({
       ) : (
         <section className="p-6 sm:p-8 border border-[#E8DCC4] bg-[#F2EBD9]/50 space-y-3">
           <h2 className="font-serif text-[26px] text-[#1F3D2B]">Messages à venir</h2>
-          <p className="text-[15px] text-[#1C241E] leading-[1.72]">{fr.audio.comingSoon}</p>
+          <p className="text-[15px] text-[#1C241E] leading-[1.72]">
+            {content?.comingSoon || fr.audio.comingSoon}
+          </p>
         </section>
       )}
 

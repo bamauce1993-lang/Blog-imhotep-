@@ -7,6 +7,7 @@ import {
 } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AppRoute, Article } from '../types/editorial';
+import type { SitePagesContent } from '../types/siteContent';
 import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
@@ -26,6 +27,7 @@ interface HomeViewProps {
   onToggleBookmark: (articleId: string) => void;
   imageOverrides: Record<string, string>;
   onOverrideImage: (key: string, file: File) => void;
+  sitePages?: SitePagesContent;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -35,12 +37,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onToggleBookmark,
   imageOverrides,
   onOverrideImage,
+  sitePages,
 }) => {
   const leadArticle = articles[0];
   const secondaryArticles = articles.slice(1, 3);
   const archiveArticles = articles.slice(3);
   const hasAnyExample = articles.some((a) => a.isExample);
-  const heroSrc = imageOverrides['hero'] || HERO_IMAGE;
+  const heroSrc = imageOverrides['hero'] || sitePages?.home.heroImage || HERO_IMAGE;
+  const heroAlt =
+    sitePages?.home.heroImageAlt ||
+    'Baobab africain solitaire dans la savane sahélienne au lever du jour';
 
   const heroRef = useRef<HTMLElement>(null);
   const [sceneAllowed, setSceneAllowed] = useState(false);
@@ -117,7 +123,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="absolute inset-0">
           <ResilientImage
             src={heroSrc}
-            alt="Baobab africain solitaire dans la savane sahélienne au lever du jour"
+            alt={heroAlt}
             className="w-full h-full object-cover object-center opacity-50"
             fallbackTitle={fr.site.name}
             priority
@@ -152,15 +158,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {/* Colonne éditoriale prioritaire (jamais masquée par la 3D) */}
           <div className="lg:col-span-7 space-y-6">
             <p className="text-[12px] sm:text-[13px] tracking-[0.16em] uppercase text-[#E8DCC4]">
-              {fr.site.founderCredit}
+              {sitePages?.home.founderCredit || fr.site.founderCredit}
             </p>
 
             <h1 className="font-serif font-medium text-[#FAF7F0] text-[clamp(2.2rem,4.6vw,4rem)] leading-[1.08] tracking-[-0.01em]">
-              {fr.site.motto}
+              {sitePages?.home.motto || fr.site.motto}
             </h1>
 
             <p className="text-[15px] sm:text-[16px] text-[#FAF7F0]/92 leading-[1.74] max-w-2xl">
-              {fr.site.homeIntro}
+              {sitePages?.home.homeIntro || fr.site.homeIntro}
             </p>
 
             <div className="pt-2 flex flex-wrap items-center gap-4">
@@ -169,7 +175,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onClick={scrollToExplore}
                 className="inline-flex items-center gap-3 px-6 py-3.5 bg-[#D6B866] hover:bg-[#E8DCC4] text-[#152A1D] text-[13px] font-semibold tracking-[0.09em] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>{fr.site.primaryCta}</span>
+                <span>{sitePages?.home.primaryCta || fr.site.primaryCta}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -520,12 +526,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Espace audio de l’auteur
             </p>
             <h2 className="font-serif text-[34px] md:text-[42px] leading-[1.12] text-[#FAF7F0]">
-              {fr.audio.title}
+              {sitePages?.home.audioSectionTitle || fr.audio.title}
             </h2>
             <p className="text-[15px] text-[#E8DCC4]/90 leading-[1.72]">
-              Pensées du jour, minutes botaniques, méditations et carnets vocaux enregistrés
-              exclusivement par Maurice BATCHO. La lecture continue pendant votre navigation sur le
-              magazine.
+              {sitePages?.home.audioSectionIntro ||
+                'Pensées du jour, minutes botaniques, méditations et carnets vocaux enregistrés exclusivement par Maurice BATCHO. La lecture continue pendant votre navigation sur le magazine.'}
             </p>
             <div className="pt-2">
               <a
@@ -587,8 +592,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12 pt-10">
           {RUBRIQUES.map((rub) => {
+            const override = sitePages?.rubriques.find((r) => r.slug === rub.slug);
+            const rubTitle = override?.title || rub.title;
+            const rubSubtitle = override?.subtitle || rub.subtitle;
+            const rubImg = imageOverrides[`rubrique-${rub.slug}`] || override?.image || rub.image;
+            const rubImgAlt = override?.imageAlt || rub.imageAlt;
             const target: AppRoute = { view: 'rubrique', slug: rub.slug };
-            const overridden = Boolean(imageOverrides[`rubrique-${rub.slug}`]);
+            const overridden = Boolean(
+              imageOverrides[`rubrique-${rub.slug}`] || (override?.image && override.image !== rub.image)
+            );
             return (
               <a
                 key={rub.slug}
@@ -597,14 +609,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 className="text-left group flex flex-col"
               >
                 <div className="aspect-[4/3] w-full overflow-hidden bg-[#E8DCC4]/40 mb-2">
-                  {rub.isTypographicPlate ? (
+                  {rub.isTypographicPlate && !override?.image ? (
                     <LibraryPlateGraphic className="transition-transform duration-500 group-hover:scale-[1.02]" />
                   ) : (
                     <ResilientImage
-                      src={imageOverrides[`rubrique-${rub.slug}`] || rub.image}
-                      alt={rub.imageAlt}
+                      src={rubImg}
+                      alt={rubImgAlt}
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                      fallbackTitle={rub.title}
+                      fallbackTitle={rubTitle}
                     />
                   )}
                 </div>
@@ -620,10 +632,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     {rub.number}.
                   </span>
                   <h3 className="font-serif text-[25px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                    {rub.title}
+                    {rubTitle}
                   </h3>
                 </div>
-                <p className="mt-2 text-[14px] text-[#4A544C] leading-relaxed">{rub.subtitle}</p>
+                <p className="mt-2 text-[14px] text-[#4A544C] leading-relaxed">{rubSubtitle}</p>
               </a>
             );
           })}
@@ -643,9 +655,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 {fr.cercle.title}
               </h2>
               <p className="text-[15px] text-[#4A544C] leading-[1.72]">
-                Un espace calme et modéré où les lecteurs lancent des discussions, posent des
-                questions et partagent leurs découvertes autour des plantes, de la science, de la
-                philosophie et des savoirs africains.
+                {sitePages?.home.cercleIntro ||
+                  'Un espace calme et modéré où les lecteurs lancent des discussions, posent des questions et partagent leurs découvertes autour des plantes, de la science, de la philosophie et des savoirs africains.'}
               </p>
             </div>
             <div className="space-y-3 pt-2">
@@ -668,10 +679,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 Lettre éditoriale gratuite
               </p>
               <h2 className="font-serif text-[32px] leading-tight text-[#1F3D2B]">
-                {fr.newsletter.title}
+                {sitePages?.home.newsletterTitle || fr.newsletter.title}
               </h2>
               <p className="text-[15px] text-[#4A544C] leading-[1.72]">
-                {fr.newsletter.description}
+                {sitePages?.home.newsletterDescription || fr.newsletter.description}
               </p>
             </div>
             <div className="space-y-3 pt-2">

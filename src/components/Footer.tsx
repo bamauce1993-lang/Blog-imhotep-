@@ -8,9 +8,13 @@ import { BrandMark } from './Icons';
 interface FooterProps {
   onNavigate: (route: AppRoute) => void;
   bookmarkCount: number;
+  footerText?: {
+    description: string;
+    medicalNote: string;
+  };
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate, bookmarkCount }) => {
+export const Footer: React.FC<FooterProps> = ({ onNavigate, bookmarkCount, footerText }) => {
   const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -33,9 +37,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, bookmarkCount }) => 
               {fr.site.motto}
             </p>
             <p className="text-[14px] text-[#E8DCC4]/80 leading-relaxed max-w-md">
-              Magazine numérique international et bibliothèque vivante du savoir, fondée et écrite
-              par Maurice BATCHO. Édition en français — architecture préparée pour une ouverture
-              multilingue.
+              {footerText?.description ||
+                'Magazine numérique international et bibliothèque vivante du savoir, fondée et écrite par Maurice BATCHO. Édition en français — architecture préparée pour une ouverture multilingue.'}
             </p>
           </div>
 
@@ -109,6 +112,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, bookmarkCount }) => 
                   Charte &amp; confidentialité
                 </a>
               </li>
+              <li>
+                <a
+                  href="/admin"
+                  onClick={(e) => handleLink(e, { view: 'admin' })}
+                  className="hover:text-[#D6B866] transition-colors text-[#D6B866]"
+                >
+                  Administrateur
+                </a>
+              </li>
             </ul>
           </div>
         </div>
@@ -116,8 +128,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, bookmarkCount }) => 
         <div className="pt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-[13px] text-[#E8DCC4]/75">
           <p>© {new Date().getFullYear()} Les Enseignantes Silencieuses — Maurice BATCHO.</p>
           <p className="sm:text-right max-w-md">
-            Les contenus sur les plantes ont une vocation éducative et réflexive ; ils ne
-            remplacent jamais un avis médical.
+            {footerText?.medicalNote ||
+              'Les contenus sur les plantes ont une vocation éducative et réflexive ; ils ne remplacent jamais un avis médical.'}
           </p>
         </div>
       </div>
