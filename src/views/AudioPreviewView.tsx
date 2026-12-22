@@ -40,64 +40,63 @@ export const AudioPreviewView: React.FC<AudioPreviewViewProps> = ({
           {fr.audio.title}
         </h1>
         <p className="text-[16px] text-[#4A544C] leading-[1.72] max-w-2xl">
-          Seul Maurice BATCHO publie dans cet espace vocal. Les messages se déclenchent dans le
-          lecteur persistant en bas de l’écran, afin que l’écoute continue librement pendant la
-          lecture des articles et des rubriques.
+          Seul Maurice BATCHO publie dans cet espace vocal. La lecture continue librement pendant
+          votre navigation entre les articles et les rubriques.
         </p>
       </header>
 
-      {/* Banc d'essai réel du lecteur persistant (aucun faux audio simulé) */}
-      <section className="p-6 sm:p-8 border border-[#1F3D2B]/25 bg-[#1F3D2B] text-[#FAF7F0] space-y-5">
-        <div className="space-y-2">
-          <p className="text-[12px] tracking-[0.14em] uppercase text-[#D6B866]">
-            Tester le lecteur persistant dès maintenant
-          </p>
-          <h2 className="font-serif text-[28px] leading-snug text-[#FAF7F0]">
-            Chargez un fichier audio depuis votre appareil
-          </h2>
-          <p className="text-[14px] text-[#E8DCC4]/85 leading-relaxed max-w-2xl">
-            Pour ne jamais simuler la voix de l’auteur, cet espace ne contient aucun enregistrement
-            fictif. Vous pouvez toutefois choisir un fichier audio personnel (MP3, WAV, M4A, OGG)
-            pour tester immédiatement le lecteur (lecture, pause, progression, volume et écoute
-            continue en changeant de page).
-          </p>
-        </div>
+      {import.meta.env.DEV ? (
+        <section className="p-6 sm:p-8 border border-[#1F3D2B]/25 bg-[#1F3D2B] text-[#FAF7F0] space-y-5">
+          <div className="space-y-2">
+            <p className="text-[12px] tracking-[0.14em] uppercase text-[#D6B866]">
+              Mode développement · Test du lecteur persistant
+            </p>
+            <h2 className="font-serif text-[28px] leading-snug text-[#FAF7F0]">
+              Chargez un fichier audio depuis votre appareil
+            </h2>
+            <p className="text-[14px] text-[#E8DCC4]/85 leading-relaxed max-w-2xl">
+              Sélectionnez un fichier local (MP3, WAV, M4A, OGG) pour vérifier le lecteur audio
+              persistant (lecture, pause, progression, volume et écoute continue).
+            </p>
+          </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1">
-          <label className="sr-only" htmlFor="audio-sub-select">
-            Choisir une sous-rubrique pour le test
-          </label>
-          <select
-            id="audio-sub-select"
-            value={selectedSub}
-            onChange={(e) => setSelectedSub(e.target.value as AudioSubSlug)}
-            className="px-4 py-3 bg-[#152A1D] border border-[#E8DCC4]/30 text-[#FAF7F0] text-[14px] focus:outline-none focus:border-[#D6B866]"
-          >
-            {AUDIO_SUBCATEGORIES.map((s) => (
-              <option key={s.slug} value={s.slug}>
-                {s.title}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1">
+            <label className="sr-only" htmlFor="audio-sub-select">
+              Choisir une sous-rubrique pour le test
+            </label>
+            <select
+              id="audio-sub-select"
+              value={selectedSub}
+              onChange={(e) => setSelectedSub(e.target.value as AudioSubSlug)}
+              className="px-4 py-3 bg-[#152A1D] border border-[#E8DCC4]/30 text-[#FAF7F0] text-[14px] focus:outline-none focus:border-[#D6B866]"
+            >
+              {AUDIO_SUBCATEGORIES.map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
 
-          <label className="inline-flex items-center justify-center gap-2.5 px-6 py-3 bg-[#D6B866] hover:bg-[#E8DCC4] text-[#152A1D] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap">
-            <Upload className="w-4 h-4" />
-            <span>Choisir un fichier audio local</span>
-            <input type="file" accept="audio/*" className="sr-only" onChange={handleFileChange} />
-          </label>
-        </div>
+            <label className="inline-flex items-center justify-center gap-2.5 px-6 py-3 bg-[#D6B866] hover:bg-[#E8DCC4] text-[#152A1D] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap">
+              <Upload className="w-4 h-4" />
+              <span>Choisir un fichier audio local</span>
+              <input type="file" accept="audio/*" className="sr-only" onChange={handleFileChange} />
+            </label>
+          </div>
 
-        {activeTrack && (
-          <p className="text-[13px] text-[#D6B866]">
-            En cours de lecture dans le bandeau inférieur : « {activeTrack.title} ». Essayez de
-            naviguer vers Accueil ou Rubriques : l’audio continue sans coupure.
-          </p>
-        )}
-
-        <p className="text-[12px] text-[#E8DCC4]/75 pt-2 border-t border-[#E8DCC4]/20">
-          {fr.audio.stageNote}
-        </p>
-      </section>
+          {activeTrack && (
+            <p className="text-[13px] text-[#D6B866]">
+              Lecture en cours : « {activeTrack.title} ». Changez de page pour vérifier l’écoute
+              continue.
+            </p>
+          )}
+        </section>
+      ) : (
+        <section className="p-6 sm:p-8 border border-[#E8DCC4] bg-[#F2EBD9]/50 space-y-3">
+          <h2 className="font-serif text-[26px] text-[#1F3D2B]">Messages à venir</h2>
+          <p className="text-[15px] text-[#1C241E] leading-[1.72]">{fr.audio.comingSoon}</p>
+        </section>
+      )}
 
       {/* Les 5 sous-rubriques audio */}
       <section className="space-y-6">

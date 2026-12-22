@@ -14,36 +14,32 @@ export const AuthorView: React.FC<AuthorViewProps> = ({ imageOverrides, onOverri
   const editableSlots = [
     {
       title: 'Biographie détaillée',
-      placeholder:
-        'Emplacement réservé à votre parcours personnel, vos centres d’intérêt et la genèse du projet Les Enseignantes Silencieuses.',
+      placeholder: 'Section prête à accueillir le parcours et les recherches de l’auteur.',
     },
     {
       title: 'Bibliographie et ouvrages',
-      placeholder:
-        'Emplacement vierge : aucun livre ni diplôme n’est inventé. Vous pourrez renseigner ici vos ouvrages, essais ou recherches.',
+      placeholder: 'Bientôt disponible : aucun diplôme ni ouvrage n’est inventé.',
     },
     {
       title: 'Publications et interventions',
-      placeholder:
-        'Emplacement réservé à vos articles publiés, conférences, entretiens ou projets culturels et scientifiques.',
+      placeholder: 'Articles publiés, conférences et entretiens à venir.',
     },
     {
       title: 'Contact et correspondance',
-      placeholder:
-        'Emplacement prévu pour votre adresse de contact éditoriale ou vos liens officiels (modifiable à l’étape 2).',
+      placeholder: 'Coordonnées éditoriales bientôt disponibles.',
     },
   ];
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 space-y-16">
       <header className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-14 items-start pb-14 border-b border-[#E8DCC4]">
-        {/* Portrait de l'auteur (emplacement libre avec aperçu local) */}
+        {/* Portrait de l'auteur */}
         <div className="md:col-span-5 space-y-3">
           <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#E8DCC4] bg-[#F2EBD9] flex flex-col items-center justify-center text-center">
             {portraitSrc ? (
               <img
                 src={portraitSrc}
-                alt="Portrait de Maurice BATCHO (aperçu local)"
+                alt="Portrait de Maurice BATCHO"
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -52,32 +48,35 @@ export const AuthorView: React.FC<AuthorViewProps> = ({ imageOverrides, onOverri
                 <div className="space-y-1.5">
                   <p className="font-serif text-[22px] text-[#1F3D2B]">Maurice BATCHO</p>
                   <p className="text-[13px] text-[#6B4A33] max-w-[220px] leading-relaxed">
-                    Emplacement réservé à la photographie de l’auteur (aucune image fictive).
+                    Portrait de l’auteur bientôt disponible.
                   </p>
                 </div>
               </div>
             )}
           </div>
 
-          <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-[#1F3D2B]/30 hover:border-[#1F3D2B] text-[#1F3D2B] text-[13px] font-medium transition-colors cursor-pointer">
-            <ImagePlus className="w-4 h-4 text-[#7F631F]" />
-            <span>
-              {portraitSrc ? 'Changer la photographie (aperçu)' : 'Tester votre photographie'}
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onOverrideImage('author-portrait', file);
-              }}
-            />
-          </label>
-          <p className="text-[12px] text-[#4A544C] leading-snug">
-            L’aperçu reste uniquement dans votre navigateur. L’enregistrement définitif sera
-            disponible dans votre tableau de bord à l’étape 2.
-          </p>
+          {import.meta.env.DEV && (
+            <>
+              <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-[#1F3D2B]/30 hover:border-[#1F3D2B] text-[#1F3D2B] text-[13px] font-medium transition-colors cursor-pointer">
+                <ImagePlus className="w-4 h-4 text-[#7F631F]" />
+                <span>
+                  {portraitSrc ? 'Changer la photographie (aperçu)' : 'Tester votre photographie'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) onOverrideImage('author-portrait', file);
+                  }}
+                />
+              </label>
+              <p className="text-[12px] text-[#4A544C] leading-snug">
+                Mode développement : cet aperçu reste local dans votre navigateur.
+              </p>
+            </>
+          )}
         </div>
 
         {/* Présentation officielle exacte */}
@@ -108,15 +107,13 @@ export const AuthorView: React.FC<AuthorViewProps> = ({ imageOverrides, onOverri
         </div>
       </header>
 
-      {/* Emplacements éditables (zéro diplôme ou livre inventé) */}
+      {/* Sections biographiques à compléter */}
       <section className="space-y-8">
         <div className="space-y-1.5">
           <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
-            Sections modifiables
+            Informations complémentaires
           </p>
-          <h2 className="font-serif text-[32px] text-[#1F3D2B]">
-            Emplacements réservés à l’auteur
-          </h2>
+          <h2 className="font-serif text-[32px] text-[#1F3D2B]">À venir</h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

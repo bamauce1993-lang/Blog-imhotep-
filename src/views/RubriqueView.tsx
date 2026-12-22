@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, ImagePlus } from 'lucide-react';
 import { EXAMPLE_ARTICLES, LIBRARY_SLOTS, RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AppRoute, EpistemicKind, RubriqueSlug } from '../types/editorial';
+import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
 import { LibraryPlateGraphic } from '../components/Icons';
@@ -36,23 +37,36 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
   const [selectedKind, setSelectedKind] = useState<'all' | EpistemicKind>('all');
   const rubrique = RUBRIQUES.find((r) => r.slug === slug) || RUBRIQUES[0];
 
+  // Réinitialise le filtre sur « Tous » à chaque changement de rubrique
+  useEffect(() => {
+    setSelectedKind('all');
+  }, [slug]);
+
   const articles = useMemo(() => {
     const base = EXAMPLE_ARTICLES.filter((a) => a.rubrique === rubrique.slug);
     if (selectedKind === 'all') return base;
     return base.filter((a) => a.tags.includes(selectedKind));
   }, [rubrique.slug, selectedKind]);
 
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(target);
+  };
+
+  const rubOverridden = Boolean(imageOverrides[`rubrique-${rubrique.slug}`]);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16 space-y-14">
       <div>
-        <button
-          type="button"
-          onClick={() => onNavigate({ view: 'rubriques' })}
-          className="inline-flex items-center gap-2 text-[13px] font-medium text-[#6B4A33] hover:text-[#1F3D2B] cursor-pointer"
+        <a
+          href="/rubriques"
+          onClick={(e) => handleLink(e, { view: 'rubriques' })}
+          className="inline-flex items-center gap-2 text-[13px] font-medium text-[#6B4A33] hover:text-[#1F3D2B]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Toutes les rubriques</span>
-        </button>
+        </a>
       </div>
 
       {/* Présentation visuelle de la rubrique */}
@@ -76,44 +90,55 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
           </p>
         </div>
 
-        <div className="lg:col-span-6 relative aspect-[4/3] lg:aspect-auto lg:min-h-[340px] overflow-hidden bg-[#E8DCC4]/40">
-          {rubrique.isTypographicPlate ? (
-            <LibraryPlateGraphic />
-          ) : (
-            <>
-              <ResilientImage
-                src={imageOverrides[`rubrique-${rubrique.slug}`] || rubrique.image}
-                alt={rubrique.imageAlt}
-                className="w-full h-full object-cover"
-                fallbackTitle={rubrique.title}
-                priority
-              />
-              <label
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#152A1D]/80 hover:bg-[#152A1D] text-[#FAF7F0] text-[12px] cursor-pointer"
-                title="Tester une autre photographie en local"
-              >
-                <ImagePlus className="w-3.5 h-3.5 text-[#D6B866]" />
-                <span>Tester une image</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) onOverrideImage(`rubrique-${rubrique.slug}`, file);
-                  }}
+        <div className="lg:col-span-6 flex flex-col gap-2">
+          <div className="relative aspect-[4/3] lg:flex-1 lg:min-h-[340px] overflow-hidden bg-[#E8DCC4]/40">
+            {rubrique.isTypographicPlate ? (
+              <LibraryPlateGraphic />
+            ) : (
+              <>
+                <ResilientImage
+                  src={imageOverrides[`rubrique-${rubrique.slug}`] || rubrique.image}
+                  alt={rubrique.imageAlt}
+                  className="w-full h-full object-cover"
+                  fallbackTitle={rubrique.title}
+                  priority
                 />
-              </label>
-            </>
+                {import.meta.env.DEV && (
+                  <label
+                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#152A1D]/90 hover:bg-[#152A1D] text-[#FAF7F0] text-[12px] cursor-pointer"
+                    title="Mode développement : tester une image locale"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5 text-[#D6B866]" />
+                    <span>Tester une image</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) onOverrideImage(`rubrique-${rubrique.slug}`, file);
+                      }}
+                    />
+                  </label>
+                )}
+              </>
+            )}
+          </div>
+          {rubrique.isAiGenerated && !rubOverridden && (
+            <p className="text-[11px] text-[#4A544C] italic">{fr.disclaimers.aiImageCredit}</p>
           )}
         </div>
       </header>
 
-      {/* Filtre par nature du savoir (contrôles fonctionnels) */}
+      {/* Filtre par nature du savoir */}
       <section className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <h2 className="font-serif text-[28px] text-[#1F3D2B]">Articles de la rubrique</h2>
-          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filtrer par type de contenu">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="tablist"
+            aria-label="Filtrer par type de contenu"
+          >
             <button
               type="button"
               role="tab"
@@ -163,21 +188,30 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
           <div className="divide-y divide-[#E8DCC4] border-t border-b border-[#E8DCC4]">
             {articles.map((article) => {
               const saved = bookmarks.includes(article.id);
+              const target: AppRoute = { view: 'article', slug: article.slug };
               return (
                 <article
                   key={article.id}
                   className="py-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start"
                 >
-                  <div
-                    className="md:col-span-4 aspect-[4/3] overflow-hidden bg-[#E8DCC4]/40 cursor-pointer group"
-                    onClick={() => onNavigate({ view: 'article', slug: article.slug })}
-                  >
-                    <ResilientImage
-                      src={imageOverrides[article.id] || article.image}
-                      alt={article.imageAlt}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                      fallbackTitle={article.title}
-                    />
+                  <div className="md:col-span-4 space-y-1.5">
+                    <a
+                      href={routeToPath(target)}
+                      onClick={(e) => handleLink(e, target)}
+                      className="aspect-[4/3] block overflow-hidden bg-[#E8DCC4]/40 group"
+                    >
+                      <ResilientImage
+                        src={imageOverrides[article.id] || article.image}
+                        alt={article.imageAlt}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                        fallbackTitle={article.title}
+                      />
+                    </a>
+                    {article.isAiGenerated && !imageOverrides[article.id] && (
+                      <p className="text-[11px] text-[#4A544C] italic">
+                        {fr.disclaimers.aiImageCredit}
+                      </p>
+                    )}
                   </div>
                   <div className="md:col-span-8 space-y-3.5">
                     <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-[#4A544C]">
@@ -185,18 +219,20 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{article.readingMinutes} min de lecture</span>
                       <span aria-hidden="true">·</span>
-                      <span className="text-[#7F631F] font-medium">{fr.disclaimers.exampleBadge}</span>
+                      <span className="text-[#7F631F] font-medium">
+                        {fr.disclaimers.exampleBadge}
+                      </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onNavigate({ view: 'article', slug: article.slug })}
-                      className="text-left group cursor-pointer"
+                    <a
+                      href={routeToPath(target)}
+                      onClick={(e) => handleLink(e, target)}
+                      className="text-left group block"
                     >
                       <h3 className="font-serif text-[28px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
                         {article.title}
                       </h3>
-                    </button>
+                    </a>
 
                     <p className="text-[15px] text-[#4A544C] leading-[1.7]">
                       {article.introduction}
@@ -209,14 +245,14 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
                     </div>
 
                     <div className="pt-2 flex items-center gap-6">
-                      <button
-                        type="button"
-                        onClick={() => onNavigate({ view: 'article', slug: article.slug })}
-                        className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-0.5 hover:text-[#6B4A33] cursor-pointer"
+                      <a
+                        href={routeToPath(target)}
+                        onClick={(e) => handleLink(e, target)}
+                        className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-0.5 hover:text-[#6B4A33]"
                       >
                         <span>Lire</span>
                         <ArrowRight className="w-4 h-4" />
-                      </button>
+                      </a>
                       <button
                         type="button"
                         onClick={() => onToggleBookmark(article.id)}
@@ -234,15 +270,15 @@ export const RubriqueView: React.FC<RubriqueViewProps> = ({
         )}
       </section>
 
-      {/* Catalogue spécifique pour la rubrique Bibliothèque (zéro livre inventé) */}
+      {/* Catalogue Bibliothèque */}
       {rubrique.slug === 'bibliotheque' && (
         <section className="space-y-6 pt-4">
           <div className="space-y-1.5">
             <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
-              Emplacements bibliographiques vierges
+              Sélection documentaire
             </p>
             <h2 className="font-serif text-[30px] text-[#1F3D2B]">
-              Fiches prêtes pour vos ouvrages et sources vérifiées
+              Ouvrages et sources vérifiées
             </h2>
           </div>
 

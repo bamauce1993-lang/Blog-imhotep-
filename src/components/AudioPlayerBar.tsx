@@ -16,8 +16,9 @@ function formatTime(sec: number): string {
 }
 
 /**
- * Lecteur audio persistant réel :
- * reste actif pendant que le visiteur navigue entre les rubriques et articles.
+ * Lecteur audio persistant :
+ * synchronisé directement sur les événements natifs du lecteur (<audio>)
+ * afin de refléter l'état réel même si le système met le son en pause.
  */
 export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({ track, onClose }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -34,9 +35,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({ track, onClose }
     el.volume = muted ? 0 : volume;
     setCurrentTime(0);
     setDuration(0);
-    el.play()
-      .then(() => setIsPlaying(true))
-      .catch(() => setIsPlaying(false));
+    el.play().catch(() => {
+      setIsPlaying(false);
+    });
   }, [track]);
 
   useEffect(() => {
@@ -48,16 +49,15 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({ track, onClose }
   if (!track) return null;
 
   const subLabel =
-    AUDIO_SUBCATEGORIES.find((c) => c.slug === track.subCategory)?.title || 'Écoute de test';
+    AUDIO_SUBCATEGORIES.find((c) => c.slug === track.subCategory)?.title || 'Écoute locale';
 
   const togglePlay = () => {
     const el = audioRef.current;
     if (!el) return;
     if (el.paused) {
-      el.play().then(() => setIsPlaying(true)).catch(() => {});
+      el.play().catch(() => setIsPlaying(false));
     } else {
       el.pause();
-      setIsPlaying(false);
     }
   };
 
@@ -77,9 +77,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({ track, onClose }
     >
       <audio
         ref={audioRef}
+        onPlay={() => setIsPlaying(true)}
+        onPlaying={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => setIsPlaying(false)}
+        onError={() => setIsPlaying(false)}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-        onEnded={() => setIsPlaying(false)}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-3 sm:gap-5">
@@ -87,6 +91,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({ track, onClose }
           type="button"
           onClick={togglePlay}
           aria-label={isPlaying ? 'Mettre en pause' : 'Lire'}
+          aria-pressed={isPlaying}
           className="w-10 h-10 shrink-0 flex items-center justify-center bg-[#D6B866] text-[#152A1D] hover:bg-[#E8DCC4] transition-colors cursor-pointer"
         >
           {isPlaying ? (
@@ -102,7 +107,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({ track, onClose }
               {track.title}
               <span className="hidden sm:inline text-[#E8DCC4]/75 font-normal">
                 {' '}
-                · {subLabel} (lecture locale de test)
+                · {subLabel}
               </span>
             </p>
             <span className="text-[11px] tabular-nums text-[#E8DCC4]/85 shrink-0">

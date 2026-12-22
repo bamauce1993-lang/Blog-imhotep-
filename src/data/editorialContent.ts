@@ -2,7 +2,6 @@ import type {
   Article,
   AudioSubCategory,
   LibrarySlot,
-  ProjectStage,
   Rubrique,
 } from '../types/editorial';
 
@@ -26,6 +25,7 @@ export const RUBRIQUES: Rubrique[] = [
     ],
     image: '/src/assets/images/rubrique_botanique_1797927162039.jpg',
     imageAlt: 'Feuilles de moringa, racines séchées, calices d’hibiscus et graines de baobab posés sur du lin naturel',
+    isAiGenerated: true,
   },
   {
     slug: 'sagesse-africaine',
@@ -44,6 +44,7 @@ export const RUBRIQUES: Rubrique[] = [
     ],
     image: '/src/assets/images/rubrique_sagesse_1797927161266.jpg',
     imageAlt: 'Espace ombragé sous un grand arbre africain avec un tabouret en bois sculpté et une cruche en terre cuite',
+    isAiGenerated: true,
   },
   {
     slug: 'science-et-decouverte',
@@ -62,6 +63,7 @@ export const RUBRIQUES: Rubrique[] = [
     ],
     image: '/src/assets/images/rubrique_science_1797927164267.jpg',
     imageAlt: 'Coupe transversale d’un tronc révélant les cernes de croissance à côté d’une feuille verte rétroéclairée',
+    isAiGenerated: true,
   },
   {
     slug: 'philosophie-et-sagesse',
@@ -80,6 +82,7 @@ export const RUBRIQUES: Rubrique[] = [
     ],
     image: '/src/assets/images/rubrique_philosophie_1797927163591.jpg',
     imageAlt: 'Racines anciennes d’un arbre ancrées dans la terre sombre d’une forêt tropicale au lever du jour',
+    isAiGenerated: true,
   },
   {
     slug: 'spiritualite-et-nature',
@@ -98,6 +101,7 @@ export const RUBRIQUES: Rubrique[] = [
     ],
     image: '/src/assets/images/rubrique_spiritualite_1797927165336.jpg',
     imageAlt: 'Gouttes de rosée matinale posées sur les nervures d’une large feuille tropicale dans une lumière douce',
+    isAiGenerated: true,
   },
   {
     slug: 'bibliotheque',
@@ -140,6 +144,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     keywords: ['baobab', 'Adansonia digitata', 'Sahel', 'eau', 'adaptation', 'résilience'],
     image: HERO_IMAGE,
     imageAlt: 'Baobab africain majestueux dans la savane au lever du jour',
+    isAiGenerated: true,
     sections: [
       {
         heading: '1. Un tronc conçu pour traverser la sécheresse',
@@ -176,21 +181,16 @@ export const EXAMPLE_ARTICLES: Article[] = [
     references: [
       {
         label: 'Classification botanique générale : Adansonia digitata L. (Malvaceae)',
-        note: 'Emplacement réservé : ajoutez ici une flore ou une publication vérifiée issue de vos lectures.',
+        note: 'Bientôt disponible : les références vérifiées seront ajoutées avec précision.',
         isPlaceholder: true,
       },
       {
         label: 'Source ethnobotanique ou écologique complémentaire',
-        note: 'Aucune étude ni référence inventée : à renseigner avec des auteurs, dates et pages vérifiables.',
+        note: 'Aucune étude ni référence inventée.',
         isPlaceholder: true,
       },
     ],
-    relatedLinks: [
-      {
-        label: 'Lien externe ou base botanique vérifiée',
-        note: 'À ajouter depuis le tableau de bord administrateur (étape 2).',
-      },
-    ],
+    relatedLinks: [],
   },
   {
     id: 'ex-moringa-feuilles-et-nuance',
@@ -212,6 +212,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     keywords: ['moringa', 'Moringa oleifera', 'feuilles', 'nutrition', 'prudence', 'botanique'],
     image: '/src/assets/images/rubrique_botanique_1797927162039.jpg',
     imageAlt: 'Spécimens botaniques dont des feuilles de moringa posées sur un tissu de lin clair',
+    isAiGenerated: true,
     sections: [
       {
         heading: '1. Repères botaniques élémentaires',
@@ -233,16 +234,11 @@ export const EXAMPLE_ARTICLES: Article[] = [
     references: [
       {
         label: 'Monographie botanique ou nutritionnelle de référence',
-        note: 'Emplacement à compléter avec une source vérifiée (institution, auteur, année).',
+        note: 'Bientôt disponible : référence vérifiée à compléter.',
         isPlaceholder: true,
       },
     ],
-    relatedLinks: [
-      {
-        label: 'Documentation complémentaire vérifiée',
-        note: 'À ajouter lors de la mise en ligne définitive de l’article.',
-      },
-    ],
+    relatedLinks: [],
   },
   {
     id: 'ex-arbre-a-palabres',
@@ -263,6 +259,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     keywords: ['arbre à palabres', 'écoute', 'transmission', 'tradition', 'communauté'],
     image: '/src/assets/images/rubrique_sagesse_1797927161266.jpg',
     imageAlt: 'Espace de rassemblement paisible sous un grand arbre africain',
+    isAiGenerated: true,
     sections: [
       {
         heading: '1. Un lieu vivant au cœur du village',
@@ -285,7 +282,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     references: [
       {
         label: 'Ouvrage d’anthropologie ou témoignage oral documenté',
-        note: 'Emplacement à compléter avec vos sources et entretiens vérifiés.',
+        note: 'Bientôt disponible.',
         isPlaceholder: true,
       },
     ],
@@ -309,6 +306,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     keywords: ['racines', 'patience', 'profondeur', 'constance', 'maturation'],
     image: '/src/assets/images/rubrique_philosophie_1797927163591.jpg',
     imageAlt: 'Racines robustes s’enfonçant dans la terre humide d’une forêt tropicale',
+    isAiGenerated: true,
     sections: [
       {
         heading: '1. Ancrage et échanges silencieux',
@@ -328,7 +326,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     references: [
       {
         label: 'Référence de biologie végétale ou d’essai philosophique',
-        note: 'À compléter par l’auteur.',
+        note: 'Bientôt disponible.',
         isPlaceholder: true,
       },
     ],
@@ -352,6 +350,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     keywords: ['rosée', 'silence', 'contemplation', 'présence', 'harmonie'],
     image: '/src/assets/images/rubrique_spiritualite_1797927165336.jpg',
     imageAlt: 'Gouttes de rosée lumineuses sur une feuille verte tropicale au matin',
+    isAiGenerated: true,
     sections: [
       {
         heading: '1. Habiter un instant sans le saisir',
@@ -370,7 +369,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     references: [
       {
         label: 'Note de lecture contemplative ou philosophique',
-        note: 'Emplacement libre pour citer un texte source que vous aurez vérifié.',
+        note: 'Bientôt disponible.',
         isPlaceholder: true,
       },
     ],
@@ -394,6 +393,7 @@ export const EXAMPLE_ARTICLES: Article[] = [
     keywords: ['bibliothèque', 'sources', 'méthode', 'vérification', 'lectures'],
     image: '/src/assets/images/rubrique_science_1797927164267.jpg',
     imageAlt: 'Cernes de croissance d’un tronc ancien et feuille verte rétroéclairée',
+    isAiGenerated: true,
     sections: [
       {
         heading: '1. Des critères simples pour chaque référence ajoutée',
@@ -407,17 +407,17 @@ export const EXAMPLE_ARTICLES: Article[] = [
     references: [
       {
         label: 'Premier ouvrage recommandé par l’auteur',
-        note: 'Emplacement vierge prêt à être renseigné.',
+        note: 'Bientôt disponible.',
         isPlaceholder: true,
       },
       {
         label: 'Première référence scientifique vérifiée',
-        note: 'Emplacement vierge prêt à être renseigné.',
+        note: 'Bientôt disponible.',
         isPlaceholder: true,
       },
     ],
     relatedLinks: [],
-    featuredInLibraryNote: 'Modèle de fiche — aucun livre inventé',
+    featuredInLibraryNote: 'Modèle de fiche',
   },
 ];
 
@@ -427,7 +427,7 @@ export const AUDIO_SUBCATEGORIES: AudioSubCategory[] = [
     number: '01',
     title: 'Pensées du jour',
     description: 'Courtes réflexions quotidiennes à écouter en quelques instants de silence.',
-    rhythmNote: 'Format court · Publication par Maurice BATCHO',
+    rhythmNote: 'Format court · Voix de Maurice BATCHO',
   },
   {
     slug: 'minute-botanique',
@@ -455,7 +455,7 @@ export const AUDIO_SUBCATEGORIES: AudioSubCategory[] = [
     number: '05',
     title: 'Carnet vocal de l’auteur',
     description: 'Réflexions spontanées, lectures en cours et découvertes libres de Maurice BATCHO.',
-    rhythmNote: 'Enregistrement direct ou import audio (étape 4)',
+    rhythmNote: 'Bientôt disponible',
   },
 ];
 
@@ -463,75 +463,37 @@ export const LIBRARY_SLOTS: LibrarySlot[] = [
   {
     id: 'lib-1',
     category: 'Botanique & flores africaines',
-    title: 'Ouvrage de référence — emplacement réservé',
+    title: 'Ouvrages de référence',
     description:
-      'Espace prêt à accueillir le titre exact, l’auteur, l’année, l’éditeur et la note de lecture de Maurice BATCHO.',
-    statusNote: 'À compléter depuis le tableau de bord (étape 2)',
+      'Sélection de flores et de manuels botaniques vérifiés accompagnés des notes de lecture de Maurice BATCHO.',
+    statusNote: 'Bientôt disponible',
     isExample: true,
   },
   {
     id: 'lib-2',
     category: 'Sciences végétales & écologie',
-    title: 'Publication scientifique vérifiée — emplacement réservé',
+    title: 'Publications scientifiques',
     description:
-      'Aucun article académique ni chiffre n’est inventé : ajoutez ici vos études et synthèses consultées à la source.',
-    statusNote: 'À compléter depuis le tableau de bord (étape 2)',
+      'Études et synthèses consultées à la source. Aucune référence ni donnée n’est inventée.',
+    statusNote: 'Bientôt disponible',
     isExample: true,
   },
   {
     id: 'lib-3',
     category: 'Ethnobotanique & savoirs africains',
-    title: 'Ressource culturelle ou archive — emplacement réservé',
+    title: 'Ressources culturelles et archives',
     description:
-      'Espace dédié aux documents de transmission, monographies locales et travaux ethnobotaniques rigoureux.',
-    statusNote: 'À compléter depuis le tableau de bord (étape 2)',
+      'Documents de transmission, monographies locales et travaux ethnobotaniques rigoureux.',
+    statusNote: 'Bientôt disponible',
     isExample: true,
   },
   {
     id: 'lib-4',
     category: 'Philosophie & contemplation',
-    title: 'Essai recommandé — emplacement réservé',
+    title: 'Essais recommandés',
     description:
-      'Notez ici les livres philosophiques ou littéraires qui nourrissent votre dialogue avec le vivant.',
-    statusNote: 'À compléter depuis le tableau de bord (étape 2)',
+      'Livres philosophiques et littéraires qui nourrissent le dialogue avec le vivant.',
+    statusNote: 'Bientôt disponible',
     isExample: true,
-  },
-];
-
-export const PROJECT_STAGES: ProjectStage[] = [
-  {
-    number: 1,
-    title: 'Design, navigation, accueil, rubriques, articles et page Auteur',
-    summary:
-      'Identité visuelle, architecture mobile-first, 6 rubriques, articles exemples étiquetés, favoris locaux, partage, impression, recherche et lecteur audio de test.',
-    status: 'active',
-  },
-  {
-    number: 2,
-    title: 'Base de données, connexion et tableau de bord',
-    summary:
-      'Authentification sécurisée de l’administrateur, règles de protection des données, éditeur d’articles (brouillon/aperçu/publication) et gestion des images et pages.',
-    status: 'upcoming',
-  },
-  {
-    number: 3,
-    title: 'Commentaires et Le Cercle des Curieux',
-    summary:
-      'Espace « La Parole aux Lecteurs » sous chaque article, forum « Le Cercle des Curieux », réactions, signalements et modération avant publication.',
-    status: 'upcoming',
-  },
-  {
-    number: 4,
-    title: 'Espace audio complet',
-    summary:
-      'Enregistrement microphone, import de fichiers audio, préécoute, édition, autorisation de téléchargement par message et écoute persistante.',
-    status: 'upcoming',
-  },
-  {
-    number: 5,
-    title: 'Newsletter, statistiques, SEO et finitions',
-    summary:
-      'Envoi réel d’e-mails avec confirmation et désabonnement, tableau de bord de fréquentation, plan du site et préparation multilingue.',
-    status: 'upcoming',
   },
 ];

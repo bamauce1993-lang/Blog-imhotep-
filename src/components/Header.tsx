@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Bookmark, Headphones, Menu, Search, X } from 'lucide-react';
 import { fr } from '../i18n/fr';
 import type { AppRoute } from '../types/editorial';
+import { routeToPath } from '../utils/routes';
 import { BrandMark } from './Icons';
 
 interface HeaderProps {
@@ -30,59 +31,66 @@ export const Header: React.FC<HeaderProps> = ({
     },
     { label: fr.nav.audio, target: { view: 'audio' }, active: route.view === 'audio' },
     { label: fr.nav.cercle, target: { view: 'cercle' }, active: route.view === 'cercle' },
+    {
+      label: bookmarkCount > 0 ? `${fr.nav.bookmarks} (${bookmarkCount})` : fr.nav.bookmarks,
+      target: { view: 'favoris' },
+      active: route.view === 'favoris',
+    },
     { label: fr.nav.author, target: { view: 'auteur' }, active: route.view === 'auteur' },
   ];
 
-  const handleGo = (target: AppRoute) => {
+  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
     setMobileOpen(false);
     onNavigate(target);
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FAF7F0]/95 backdrop-blur-sm border-b border-[#E8DCC4]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-[72px] flex items-center justify-between gap-4 lg:gap-8">
-        {/* Zone 1 : Logo et nom du site (une seule ligne) */}
-        <button
-          type="button"
-          onClick={() => handleGo({ view: 'home' })}
-          className="flex items-center gap-2 sm:gap-2.5 text-[#1F3D2B] hover:text-[#152A1D] transition-colors text-left min-w-0 lg:shrink-0 cursor-pointer"
+    <header className="site-header sticky top-0 z-40 bg-[#FAF7F0] border-b border-[#E8DCC4]">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 md:h-[72px] flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
+        {/* Zone 1 : Logo et nom complet du site (jamais coupé sur téléphone) */}
+        <a
+          href="/"
+          onClick={(e) => handleLinkClick(e, { view: 'home' })}
+          className="flex items-center gap-2 sm:gap-2.5 text-[#1F3D2B] hover:text-[#152A1D] transition-colors text-left min-w-0 lg:shrink-0"
           aria-label="Les Enseignantes Silencieuses — Accueil"
         >
           <BrandMark className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 text-[#1F3D2B]" />
-          <span className="font-serif font-semibold text-[16px] sm:text-[20px] xl:text-[21px] tracking-[0.01em] whitespace-nowrap truncate">
+          <span className="font-serif font-semibold text-[15px] leading-[1.12] sm:text-[19px] sm:leading-none xl:text-[21px] tracking-[0.005em] sm:whitespace-nowrap">
             Les Enseignantes Silencieuses
           </span>
-        </button>
+        </a>
 
-        {/* Zone 2 : Navigation principale (desktop) */}
+        {/* Zone 2 : Navigation principale sur ordinateur (inclut Favoris) */}
         <nav
-          className="hidden lg:flex items-center gap-7 text-[14px] font-medium text-[#4A544C]"
+          className="hidden lg:flex items-center gap-5 xl:gap-7 text-[14px] font-medium text-[#4A544C]"
           aria-label="Navigation principale"
         >
           {navItems.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => handleGo(item.target)}
-              className={`relative py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            <a
+              key={item.target.view}
+              href={routeToPath(item.target)}
+              onClick={(e) => handleLinkClick(e, item.target)}
+              className={`relative py-1 whitespace-nowrap shrink-0 transition-colors tabular-nums ${
                 item.active
                   ? 'text-[#1F3D2B] after:content-[""] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[1.5px] after:bg-[#B8963E]'
                   : 'hover:text-[#1F3D2B]'
               }`}
             >
               {item.label}
-            </button>
+            </a>
           ))}
         </nav>
 
         {/* Zone 3 : Recherche & accès espace audio (+ menu mobile) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenSearch}
             aria-label={fr.nav.search}
             title={fr.nav.search}
-            className="inline-flex items-center justify-center gap-2 min-w-[42px] h-[42px] px-2.5 text-[#1F3D2B] hover:bg-[#E8DCC4]/60 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 min-w-[40px] h-[40px] sm:min-w-[42px] sm:h-[42px] px-2 text-[#1F3D2B] hover:bg-[#E8DCC4]/60 transition-colors cursor-pointer"
           >
             <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
             <span className="hidden xl:inline text-[13px] font-medium whitespace-nowrap">
@@ -90,29 +98,26 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleGo({ view: 'audio' })}
+          <a
+            href="/audio"
+            onClick={(e) => handleLinkClick(e, { view: 'audio' })}
             aria-label={fr.nav.openAudio}
             title={fr.audio.title}
-            className={`inline-flex items-center justify-center gap-2 min-w-[42px] h-[42px] px-2.5 border transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-2 min-w-[40px] h-[40px] sm:min-w-[42px] sm:h-[42px] px-2 border transition-colors ${
               route.view === 'audio' || hasActiveAudio
                 ? 'bg-[#1F3D2B] text-[#FAF7F0] border-[#1F3D2B]'
                 : 'border-[#1F3D2B]/25 text-[#1F3D2B] hover:bg-[#1F3D2B] hover:text-[#FAF7F0]'
             }`}
           >
             <Headphones className="w-[18px] h-[18px]" strokeWidth={1.75} />
-            <span className="hidden xl:inline text-[13px] font-medium whitespace-nowrap">
-              Audio
-            </span>
-          </button>
+          </a>
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? fr.nav.closeMenu : fr.nav.openMenu}
             aria-expanded={mobileOpen}
-            className="lg:hidden inline-flex items-center justify-center min-w-[44px] h-[44px] text-[#1F3D2B] hover:bg-[#E8DCC4]/60 transition-colors cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center min-w-[40px] h-[40px] text-[#1F3D2B] hover:bg-[#E8DCC4]/60 transition-colors cursor-pointer"
           >
             {mobileOpen ? (
               <X className="w-5 h-5" strokeWidth={1.75} />
@@ -131,36 +136,30 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Navigation mobile"
           >
             {navItems.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => handleGo(item.target)}
-                className={`py-3.5 text-left text-[15px] font-medium flex items-center justify-between cursor-pointer ${
+              <a
+                key={item.target.view}
+                href={routeToPath(item.target)}
+                onClick={(e) => handleLinkClick(e, item.target)}
+                className={`py-3.5 text-left text-[15px] font-medium flex items-center justify-between ${
                   item.active ? 'text-[#1F3D2B]' : 'text-[#4A544C]'
                 }`}
               >
-                <span>{item.label}</span>
+                <span className="inline-flex items-center gap-2">
+                  {item.target.view === 'favoris' && (
+                    <Bookmark className="w-4 h-4" strokeWidth={1.75} />
+                  )}
+                  {item.label}
+                </span>
                 {item.active && <span className="text-[12px] text-[#7F631F]">Page active</span>}
-              </button>
+              </a>
             ))}
-            <button
-              type="button"
-              onClick={() => handleGo({ view: 'favoris' })}
-              className="py-3.5 text-left text-[15px] font-medium text-[#4A544C] flex items-center justify-between cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Bookmark className="w-4 h-4" strokeWidth={1.75} />
-                {fr.nav.bookmarks}
-              </span>
-              <span className="text-[13px] tabular-nums text-[#7F631F]">{bookmarkCount}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleGo({ view: 'charte' })}
-              className="py-3.5 text-left text-[15px] font-medium text-[#4A544C] cursor-pointer"
+            <a
+              href="/charte"
+              onClick={(e) => handleLinkClick(e, { view: 'charte' })}
+              className="py-3.5 text-left text-[15px] font-medium text-[#4A544C]"
             >
               {fr.nav.charter}
-            </button>
+            </a>
           </nav>
         </div>
       )}

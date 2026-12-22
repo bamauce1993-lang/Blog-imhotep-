@@ -1,7 +1,9 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
+import { fr } from '../i18n/fr';
 import type { AppRoute } from '../types/editorial';
+import { routeToPath } from '../utils/routes';
 import { LibraryPlateGraphic } from '../components/Icons';
 import { ResilientImage } from '../components/ResilientImage';
 
@@ -14,6 +16,12 @@ export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
   onNavigate,
   imageOverrides,
 }) => {
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(target);
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 space-y-14">
       <header className="max-w-3xl space-y-4 pb-8 border-b border-[#E8DCC4]">
@@ -32,24 +40,34 @@ export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
       <div className="divide-y divide-[#E8DCC4]">
         {RUBRIQUES.map((rub) => {
           const count = EXAMPLE_ARTICLES.filter((a) => a.rubrique === rub.slug).length;
+          const target: AppRoute = { view: 'rubrique', slug: rub.slug };
+          const overridden = Boolean(imageOverrides[`rubrique-${rub.slug}`]);
           return (
             <article
               key={rub.slug}
               className="py-10 md:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
             >
-              <div
-                className="lg:col-span-5 aspect-[4/3] overflow-hidden bg-[#E8DCC4]/40 cursor-pointer group"
-                onClick={() => onNavigate({ view: 'rubrique', slug: rub.slug })}
-              >
-                {rub.isTypographicPlate ? (
-                  <LibraryPlateGraphic className="transition-transform duration-500 group-hover:scale-[1.02]" />
-                ) : (
-                  <ResilientImage
-                    src={imageOverrides[`rubrique-${rub.slug}`] || rub.image}
-                    alt={rub.imageAlt}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                    fallbackTitle={rub.title}
-                  />
+              <div className="lg:col-span-5 space-y-1.5">
+                <a
+                  href={routeToPath(target)}
+                  onClick={(e) => handleLink(e, target)}
+                  className="aspect-[4/3] block overflow-hidden bg-[#E8DCC4]/40 group"
+                >
+                  {rub.isTypographicPlate ? (
+                    <LibraryPlateGraphic className="transition-transform duration-500 group-hover:scale-[1.02]" />
+                  ) : (
+                    <ResilientImage
+                      src={imageOverrides[`rubrique-${rub.slug}`] || rub.image}
+                      alt={rub.imageAlt}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                      fallbackTitle={rub.title}
+                    />
+                  )}
+                </a>
+                {rub.isAiGenerated && !overridden && (
+                  <p className="text-[11px] text-[#4A544C] italic">
+                    {fr.disclaimers.aiImageCredit}
+                  </p>
                 )}
               </div>
 
@@ -69,19 +87,17 @@ export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
                   {rub.description}
                 </p>
 
-                <p className="text-[13px] text-[#6B4A33]">
-                  {rub.themes.join(' · ')}
-                </p>
+                <p className="text-[13px] text-[#6B4A33]">{rub.themes.join(' · ')}</p>
 
                 <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ view: 'rubrique', slug: rub.slug })}
-                    className="inline-flex items-center gap-2.5 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] transition-colors cursor-pointer"
+                  <a
+                    href={routeToPath(target)}
+                    onClick={(e) => handleLink(e, target)}
+                    className="inline-flex items-center gap-2.5 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] transition-colors"
                   >
                     <span>Explorer la rubrique</span>
                     <ArrowRight className="w-4 h-4" />
-                  </button>
+                  </a>
                 </div>
               </div>
             </article>

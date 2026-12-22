@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowRight, Bookmark, Headphones, ImagePlus, Mail } from 'lucide-react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { ArrowRight, Bookmark, Headphones, ImagePlus, Mail, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   AUDIO_SUBCATEGORIES,
   EXAMPLE_ARTICLES,
@@ -8,10 +8,17 @@ import {
 } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AppRoute } from '../types/editorial';
+import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
 import { LibraryPlateGraphic } from '../components/Icons';
 import { ResilientImage } from '../components/ResilientImage';
+
+const BaobabSeedScene = React.lazy(() => import('../components/BaobabSeedScene'));
+
+interface NetworkInformationLike {
+  saveData?: boolean;
+}
 
 interface HomeViewProps {
   onNavigate: (route: AppRoute) => void;
@@ -31,61 +38,122 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const leadArticle = EXAMPLE_ARTICLES[0];
   const secondaryArticles = EXAMPLE_ARTICLES.slice(1, 3);
   const archiveArticles = EXAMPLE_ARTICLES.slice(3);
-
   const heroSrc = imageOverrides['hero'] || HERO_IMAGE;
+
+  const heroRef = useRef<HTMLElement>(null);
+  const [sceneAllowed, setSceneAllowed] = useState(false);
+  const [sceneRequested, setSceneRequested] = useState(false);
+  const [sceneVisible, setSceneVisible] = useState(true);
+  const [scenePaused, setScenePaused] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
+  const [replayNonce, setReplayNonce] = useState(0);
+
+  // Vérifie les préférences de mouvement, le mode économie de données et charge la 3D après le texte
+  useEffect(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const navConn = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
+    const saveData = Boolean(navConn?.saveData);
+
+    if (reducedMotion || saveData) {
+      setSceneAllowed(false);
+      return;
+    }
+
+    setSceneAllowed(true);
+    const schedule = () => setSceneRequested(true);
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(schedule, { timeout: 600 });
+      return () => {
+        if (typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(idleId);
+        }
+      };
+    }
+    const timer = globalThis.setTimeout(schedule, 300);
+    return () => globalThis.clearTimeout(timer);
+  }, []);
+
+  // Met l'animation en veille lorsque la bannière quitte l'écran
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        setSceneVisible(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.08 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(target);
+  };
 
   const scrollToExplore = () => {
     const el = document.getElementById('explorer-enseignements');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const canShow3D = sceneAllowed && sceneRequested;
+
   return (
     <div>
-      {/* Bannière héroïque contemplative avec la devise exacte */}
-      <section className="relative min-h-[76vh] md:min-h-[82vh] flex items-end bg-[#152A1D] overflow-hidden">
+      {/* Bannière héroïque avec texte immédiat + scène 3D contemplative chargée après le texte */}
+      <section
+        ref={heroRef}
+        className="relative bg-[#152A1D] overflow-hidden"
+      >
+        {/* Photographie de fond fixe (visible immédiatement et en solution de repli 3D) */}
         <div className="absolute inset-0">
           <ResilientImage
             src={heroSrc}
             alt="Baobab africain solitaire dans la savane sahélienne au lever du jour"
-            className="w-full h-full object-cover object-center"
+            className="w-full h-full object-cover object-center opacity-50"
             fallbackTitle={fr.site.name}
             priority
           />
           <div
-            className="absolute inset-0 bg-gradient-to-t from-[#152A1D]/92 via-[#152A1D]/50 to-[#152A1D]/20"
+            className="absolute inset-0 bg-gradient-to-r from-[#152A1D]/92 via-[#152A1D]/78 to-[#1F3D2B]/72"
             aria-hidden="true"
           />
         </div>
 
-        {/* Bouton discret pour tester le remplacement de la photo de bannière */}
-        <label
-          className="absolute top-4 right-4 sm:top-6 sm:right-6 z-10 inline-flex items-center gap-2 px-3 py-2 bg-[#152A1D]/75 hover:bg-[#152A1D] text-[#FAF7F0] text-[12px] border border-[#FAF7F0]/25 backdrop-blur-xs transition-colors cursor-pointer"
-          title="Tester votre propre photographie en aperçu local (non enregistré en ligne)"
-        >
-          <ImagePlus className="w-3.5 h-3.5 text-[#D6B866]" />
-          <span className="hidden sm:inline">Tester une image</span>
-          <input
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onOverrideImage('hero', file);
-            }}
-          />
-        </label>
+        {/* Bouton de remplacement d'image visible uniquement en mode développement */}
+        {import.meta.env.DEV && (
+          <label
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 inline-flex items-center gap-2 px-3 py-2 bg-[#152A1D]/90 hover:bg-[#152A1D] text-[#FAF7F0] text-[12px] border border-[#FAF7F0]/25 transition-colors cursor-pointer"
+            title="Mode développement : tester une image locale"
+          >
+            <ImagePlus className="w-3.5 h-3.5 text-[#D6B866]" />
+            <span className="hidden sm:inline">Tester une image</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onOverrideImage('hero', file);
+              }}
+            />
+          </label>
+        )}
 
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12 md:pb-16 lg:pb-20">
-          <div className="max-w-3xl space-y-6">
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          {/* Colonne éditoriale prioritaire (jamais masquée par la 3D) */}
+          <div className="lg:col-span-7 space-y-6">
             <p className="text-[12px] sm:text-[13px] tracking-[0.16em] uppercase text-[#E8DCC4]">
               {fr.site.founderCredit}
             </p>
 
-            <h1 className="font-serif font-medium text-[#FAF7F0] text-[clamp(2.25rem,5vw,4.25rem)] leading-[1.08] tracking-[-0.01em]">
+            <h1 className="font-serif font-medium text-[#FAF7F0] text-[clamp(2.2rem,4.6vw,4rem)] leading-[1.08] tracking-[-0.01em]">
               {fr.site.motto}
             </h1>
 
-            <p className="text-[15px] sm:text-[16px] md:text-[17px] text-[#FAF7F0]/90 leading-[1.72] max-w-2xl">
+            <p className="text-[15px] sm:text-[16px] text-[#FAF7F0]/92 leading-[1.74] max-w-2xl">
               {fr.site.homeIntro}
             </p>
 
@@ -99,15 +167,93 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigate({ view: 'audio' })}
-                className="inline-flex items-center gap-2.5 px-5 py-3.5 border border-[#FAF7F0]/40 hover:border-[#FAF7F0] text-[#FAF7F0] text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+              <a
+                href="/audio"
+                onClick={(e) => handleLink(e, { view: 'audio' })}
+                className="inline-flex items-center gap-2.5 px-5 py-3.5 border border-[#FAF7F0]/40 hover:border-[#FAF7F0] text-[#FAF7F0] text-[13px] font-medium transition-colors whitespace-nowrap"
               >
                 <Headphones className="w-4 h-4 text-[#D6B866]" />
                 <span>Écouter la voix de l’auteur</span>
-              </button>
+              </a>
             </div>
+
+            {!imageOverrides['hero'] && (
+              <p className="text-[11px] text-[#E8DCC4]/75 pt-1">
+                {fr.disclaimers.aiImageCredit} (photographie de fond)
+              </p>
+            )}
+          </div>
+
+          {/* Colonne dédiée à la scène 3D contemplative (n'entrave jamais le défilement mobile) */}
+          <div className="lg:col-span-5 flex flex-col items-center gap-3">
+            <div className="relative w-full max-w-[440px] lg:max-w-none h-[260px] sm:h-[320px] lg:h-[400px] border border-[#E8DCC4]/20 bg-[#152A1D]/55 overflow-hidden">
+              {!sceneReady && (
+                <div className="absolute inset-0">
+                  <ResilientImage
+                    src={heroSrc}
+                    alt="Baobab africain au lever du jour"
+                    className="w-full h-full object-cover opacity-85"
+                    fallbackTitle={fr.site.name}
+                    priority
+                  />
+                </div>
+              )}
+
+              {canShow3D && (
+                <Suspense fallback={null}>
+                  <div
+                    className={`absolute inset-0 transition-opacity duration-700 ${
+                      sceneReady ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  >
+                    <BaobabSeedScene
+                      paused={scenePaused}
+                      replayNonce={replayNonce}
+                      active={sceneVisible}
+                      onWebGLUnavailable={() => setSceneAllowed(false)}
+                      onFirstFrame={() => setSceneReady(true)}
+                    />
+                  </div>
+                </Suspense>
+              )}
+            </div>
+
+            {canShow3D && sceneReady ? (
+              <div className="flex items-center gap-3 text-[12px] text-[#E8DCC4]">
+                <button
+                  type="button"
+                  onClick={() => setScenePaused((p) => !p)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E8DCC4]/30 hover:border-[#D6B866] text-[#FAF7F0] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {scenePaused ? (
+                    <>
+                      <Play className="w-3.5 h-3.5 text-[#D6B866]" />
+                      <span>Reprendre</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="w-3.5 h-3.5 text-[#D6B866]" />
+                      <span>Mettre en pause</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScenePaused(false);
+                    setReplayNonce((n) => n + 1);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E8DCC4]/20 hover:border-[#E8DCC4]/50 text-[#E8DCC4] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Revoir la germination</span>
+                </button>
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#E8DCC4]/75 text-center">
+                {fr.disclaimers.aiImageCredit}
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -127,23 +273,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </h2>
           </div>
           <p className="text-[13px] text-[#4A544C] max-w-sm">
-            Les contenus présentés à l’étape 1 sont des <strong>exemples</strong> destinés à être
-            modifiés ou supprimés depuis votre tableau de bord à l’étape 2.
+            Les premiers textes présentés ici sont des <strong>exemples</strong> destinés à être
+            remplacés par les prochaines publications de l’auteur.
           </p>
         </div>
 
         {/* Niveau 1 : Article principal à la une */}
         <article className="py-10 border-b border-[#E8DCC4] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div
-            className="lg:col-span-7 aspect-[16/10] lg:aspect-auto lg:min-h-[380px] overflow-hidden bg-[#E8DCC4]/40 cursor-pointer group"
-            onClick={() => onNavigate({ view: 'article', slug: leadArticle.slug })}
-          >
-            <ResilientImage
-              src={imageOverrides[leadArticle.id] || leadArticle.image}
-              alt={leadArticle.imageAlt}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-              fallbackTitle={leadArticle.title}
-            />
+          <div className="lg:col-span-7 flex flex-col gap-2">
+            <a
+              href={routeToPath({ view: 'article', slug: leadArticle.slug })}
+              onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
+              className="aspect-[16/10] lg:flex-1 lg:min-h-[360px] overflow-hidden bg-[#E8DCC4]/40 block group"
+            >
+              <ResilientImage
+                src={imageOverrides[leadArticle.id] || leadArticle.image}
+                alt={leadArticle.imageAlt}
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                fallbackTitle={leadArticle.title}
+              />
+            </a>
+            {leadArticle.isAiGenerated && !imageOverrides[leadArticle.id] && (
+              <p className="text-[11px] text-[#4A544C] italic">{fr.disclaimers.aiImageCredit}</p>
+            )}
           </div>
 
           <div className="lg:col-span-5 flex flex-col justify-center space-y-5">
@@ -159,15 +311,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <span className="text-[#7F631F] font-medium">Exemple</span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate({ view: 'article', slug: leadArticle.slug })}
-              className="text-left group cursor-pointer"
+            <a
+              href={routeToPath({ view: 'article', slug: leadArticle.slug })}
+              onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
+              className="text-left group block"
             >
               <h3 className="font-serif text-[30px] sm:text-[36px] leading-[1.14] text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
                 {leadArticle.title}
               </h3>
-            </button>
+            </a>
 
             <p className="text-[15px] text-[#4A544C] leading-[1.72]">{leadArticle.introduction}</p>
 
@@ -178,14 +330,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
 
             <div className="pt-2 flex items-center gap-5">
-              <button
-                type="button"
-                onClick={() => onNavigate({ view: 'article', slug: leadArticle.slug })}
-                className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] transition-colors cursor-pointer"
+              <a
+                href={routeToPath({ view: 'article', slug: leadArticle.slug })}
+                onClick={(e) => handleLink(e, { view: 'article', slug: leadArticle.slug })}
+                className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] transition-colors"
               >
                 <span>Lire l’article</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </a>
 
               <button
                 type="button"
@@ -207,18 +359,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {secondaryArticles.map((article) => {
             const rub = RUBRIQUES.find((r) => r.slug === article.rubrique);
             const saved = bookmarks.includes(article.id);
+            const target: AppRoute = { view: 'article', slug: article.slug };
             return (
               <article key={article.id} className="flex flex-col space-y-4">
-                <div
-                  className="aspect-[4/3] overflow-hidden bg-[#E8DCC4]/40 cursor-pointer group"
-                  onClick={() => onNavigate({ view: 'article', slug: article.slug })}
-                >
-                  <ResilientImage
-                    src={imageOverrides[article.id] || article.image}
-                    alt={article.imageAlt}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                    fallbackTitle={article.title}
-                  />
+                <div className="space-y-1.5">
+                  <a
+                    href={routeToPath(target)}
+                    onClick={(e) => handleLink(e, target)}
+                    className="aspect-[4/3] block overflow-hidden bg-[#E8DCC4]/40 group"
+                  >
+                    <ResilientImage
+                      src={imageOverrides[article.id] || article.image}
+                      alt={article.imageAlt}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                      fallbackTitle={article.title}
+                    />
+                  </a>
+                  {article.isAiGenerated && !imageOverrides[article.id] && (
+                    <p className="text-[11px] text-[#4A544C] italic">
+                      {fr.disclaimers.aiImageCredit}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-[#4A544C]">
@@ -229,15 +390,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <span className="text-[#7F631F] font-medium">Exemple</span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ view: 'article', slug: article.slug })}
-                  className="text-left group cursor-pointer"
+                <a
+                  href={routeToPath(target)}
+                  onClick={(e) => handleLink(e, target)}
+                  className="text-left group block"
                 >
                   <h3 className="font-serif text-[26px] leading-[1.2] text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
                     {article.title}
                   </h3>
-                </button>
+                </a>
 
                 <p className="text-[15px] text-[#4A544C] leading-relaxed flex-1">
                   {article.subtitle}
@@ -264,12 +425,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="divide-y divide-[#E8DCC4]">
           {archiveArticles.map((article) => {
             const rub = RUBRIQUES.find((r) => r.slug === article.rubrique);
+            const target: AppRoute = { view: 'article', slug: article.slug };
             return (
-              <button
+              <a
                 key={article.id}
-                type="button"
-                onClick={() => onNavigate({ view: 'article', slug: article.slug })}
-                className="w-full py-6 text-left grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-baseline group cursor-pointer"
+                href={routeToPath(target)}
+                onClick={(e) => handleLink(e, target)}
+                className="w-full py-6 text-left grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-baseline group"
               >
                 <div className="md:col-span-3 flex items-center gap-2 text-[12px] text-[#6B4A33]">
                   <span className="font-medium">{rub?.title}</span>
@@ -285,13 +447,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <span className="tabular-nums">{article.readingMinutes} min</span>
                   <ArrowRight className="w-4 h-4 text-[#B8963E] transition-transform group-hover:translate-x-1" />
                 </div>
-              </button>
+              </a>
             );
           })}
         </div>
       </section>
 
-      {/* Innovation mise en avant : La Voix des Enseignantes Silencieuses */}
+      {/* La Voix des Enseignantes Silencieuses */}
       <section className="mt-16 md:mt-24 bg-[#1F3D2B] text-[#FAF7F0]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-5 space-y-5">
@@ -307,25 +469,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
               magazine.
             </p>
             <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => onNavigate({ view: 'audio' })}
-                className="inline-flex items-center gap-2.5 px-6 py-3 bg-[#FAF7F0] text-[#1F3D2B] hover:bg-[#E8DCC4] text-[13px] font-semibold transition-colors cursor-pointer"
+              <a
+                href="/audio"
+                onClick={(e) => handleLink(e, { view: 'audio' })}
+                className="inline-flex items-center gap-2.5 px-6 py-3 bg-[#FAF7F0] text-[#1F3D2B] hover:bg-[#E8DCC4] text-[13px] font-semibold transition-colors"
               >
                 <Headphones className="w-4 h-4" />
                 <span>Ouvrir l’espace audio</span>
-              </button>
+              </a>
             </div>
-            <p className="text-[12px] text-[#E8DCC4]/75 leading-relaxed">{fr.audio.stageNote}</p>
+            <p className="text-[12px] text-[#E8DCC4]/75 leading-relaxed">{fr.audio.comingSoon}</p>
           </div>
 
           <div className="lg:col-span-7 divide-y divide-[#E8DCC4]/20 border-t border-b border-[#E8DCC4]/20">
             {AUDIO_SUBCATEGORIES.map((sub) => (
-              <button
+              <a
                 key={sub.slug}
-                type="button"
-                onClick={() => onNavigate({ view: 'audio' })}
-                className="w-full py-5 text-left grid grid-cols-12 gap-4 items-baseline group cursor-pointer"
+                href="/audio"
+                onClick={(e) => handleLink(e, { view: 'audio' })}
+                className="w-full py-5 text-left grid grid-cols-12 gap-4 items-baseline group"
               >
                 <span className="col-span-2 sm:col-span-1 text-[13px] font-medium tabular-nums text-[#D6B866]">
                   {sub.number}.
@@ -337,7 +499,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <p className="text-[14px] text-[#E8DCC4]/80 leading-relaxed">{sub.description}</p>
                 </div>
                 <ArrowRight className="hidden sm:block col-span-1 w-4 h-4 text-[#D6B866] justify-self-end transition-transform group-hover:translate-x-1" />
-              </button>
+              </a>
             ))}
           </div>
         </div>
@@ -354,52 +516,62 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Les six rubriques
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate({ view: 'rubriques' })}
-            className="inline-flex items-center gap-2 text-[14px] font-medium text-[#1F3D2B] hover:text-[#6B4A33] cursor-pointer whitespace-nowrap"
+          <a
+            href="/rubriques"
+            onClick={(e) => handleLink(e, { view: 'rubriques' })}
+            className="inline-flex items-center gap-2 text-[14px] font-medium text-[#1F3D2B] hover:text-[#6B4A33] whitespace-nowrap"
           >
             <span>Voir toutes les rubriques</span>
             <ArrowRight className="w-4 h-4" />
-          </button>
+          </a>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12 pt-10">
-          {RUBRIQUES.map((rub) => (
-            <button
-              key={rub.slug}
-              type="button"
-              onClick={() => onNavigate({ view: 'rubrique', slug: rub.slug })}
-              className="text-left group flex flex-col cursor-pointer"
-            >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-[#E8DCC4]/40 mb-5">
-                {rub.isTypographicPlate ? (
-                  <LibraryPlateGraphic className="transition-transform duration-500 group-hover:scale-[1.02]" />
-                ) : (
-                  <ResilientImage
-                    src={imageOverrides[`rubrique-${rub.slug}`] || rub.image}
-                    alt={rub.imageAlt}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                    fallbackTitle={rub.title}
-                  />
+          {RUBRIQUES.map((rub) => {
+            const target: AppRoute = { view: 'rubrique', slug: rub.slug };
+            const overridden = Boolean(imageOverrides[`rubrique-${rub.slug}`]);
+            return (
+              <a
+                key={rub.slug}
+                href={routeToPath(target)}
+                onClick={(e) => handleLink(e, target)}
+                className="text-left group flex flex-col"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-[#E8DCC4]/40 mb-2">
+                  {rub.isTypographicPlate ? (
+                    <LibraryPlateGraphic className="transition-transform duration-500 group-hover:scale-[1.02]" />
+                  ) : (
+                    <ResilientImage
+                      src={imageOverrides[`rubrique-${rub.slug}`] || rub.image}
+                      alt={rub.imageAlt}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                      fallbackTitle={rub.title}
+                    />
+                  )}
+                </div>
+                {rub.isAiGenerated && !overridden && (
+                  <p className="text-[11px] text-[#4A544C] italic mb-3">
+                    {fr.disclaimers.aiImageCredit}
+                  </p>
                 )}
-              </div>
+                {!rub.isAiGenerated && <div className="mb-3" />}
 
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-[12px] font-semibold tabular-nums text-[#7F631F]">
-                  {rub.number}.
-                </span>
-                <h3 className="font-serif text-[25px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                  {rub.title}
-                </h3>
-              </div>
-              <p className="mt-2 text-[14px] text-[#4A544C] leading-relaxed">{rub.subtitle}</p>
-            </button>
-          ))}
+                <div className="flex items-baseline gap-2.5">
+                  <span className="text-[12px] font-semibold tabular-nums text-[#7F631F]">
+                    {rub.number}.
+                  </span>
+                  <h3 className="font-serif text-[25px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                    {rub.title}
+                  </h3>
+                </div>
+                <p className="mt-2 text-[14px] text-[#4A544C] leading-relaxed">{rub.subtitle}</p>
+              </a>
+            );
+          })}
         </div>
       </section>
 
-      {/* Aperçu communauté + newsletter (transparent sur l'avancement des étapes) */}
+      {/* Communauté & Newsletter */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 md:pt-24">
         <div className="grid grid-cols-1 lg:grid-cols-2 border-t border-b border-[#E8DCC4]">
           {/* Le Cercle des Curieux */}
@@ -418,15 +590,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </p>
             </div>
             <div className="space-y-3 pt-2">
-              <p className="text-[13px] text-[#6B4A33]">{fr.cercle.stageNote}</p>
-              <button
-                type="button"
-                onClick={() => onNavigate({ view: 'cercle' })}
-                className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] cursor-pointer"
+              <p className="text-[13px] text-[#6B4A33]">{fr.cercle.comingSoon}</p>
+              <a
+                href="/cercle"
+                onClick={(e) => handleLink(e, { view: 'cercle' })}
+                className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33]"
               >
-                <span>Découvrir le fonctionnement</span>
+                <span>Découvrir l’espace</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </a>
             </div>
           </div>
 
@@ -446,17 +618,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="space-y-3 pt-2">
               <p className="text-[13px] text-[#6B4A33] inline-flex items-start gap-2">
                 <Mail className="w-4 h-4 mt-0.5 shrink-0 text-[#7F631F]" />
-                <span>{fr.newsletter.stageNote}</span>
+                <span>{fr.newsletter.comingSoon}</span>
               </p>
               <div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ view: 'charte' })}
-                  className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] cursor-pointer"
+                <a
+                  href="/charte"
+                  onClick={(e) => handleLink(e, { view: 'charte' })}
+                  className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33]"
                 >
-                  <span>Voir la charte et les 5 étapes</span>
+                  <span>Consulter la charte éditoriale</span>
                   <ArrowRight className="w-4 h-4" />
-                </button>
+                </a>
               </div>
             </div>
           </div>

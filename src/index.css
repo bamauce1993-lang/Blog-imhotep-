@@ -62,10 +62,10 @@
   }
 }
 
-/* Clean print layout for articles */
+/* Impression propre : masque uniquement la barre de navigation et le pied de page du site */
 @media print {
-  header,
-  footer,
+  .site-header,
+  .site-footer,
   .no-print {
     display: none !important;
   }
@@ -77,6 +77,11 @@
     padding: 0 !important;
     margin: 0 !important;
     max-width: 100% !important;
+  }
+  article header {
+    display: block !important;
+    border-bottom: 1px solid #d6cebe !important;
+    margin-bottom: 1.5rem !important;
   }
   a {
     text-decoration: none !important;

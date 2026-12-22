@@ -2,8 +2,7 @@ import type { EpistemicKind } from '../types/editorial';
 
 /**
  * Dictionnaire principal en français.
- * Structure prévue pour accueillir ultérieurement l'anglais (`en.ts`)
- * et d'autres langues sans modifier la logique des composants.
+ * Structure prête pour accueillir ultérieurement l'anglais et d'autres langues.
  */
 export const fr = {
   locale: 'fr-FR',
@@ -37,31 +36,37 @@ export const fr = {
     scientific_fact: {
       label: 'Fait scientifique établi',
       short: 'Fait scientifique',
-      description: 'Connaissance botanique ou biologique documentée et largement établie par la communauté scientifique.',
+      description:
+        'Connaissance botanique ou biologique documentée et largement établie par la communauté scientifique.',
     },
     hypothesis: {
       label: 'Hypothèse ou interprétation',
       short: 'Hypothèse',
-      description: 'Piste de réflexion, analogie ou interprétation qui demande prudence et approfondissement.',
+      description:
+        'Piste de réflexion, analogie ou interprétation qui demande prudence et approfondissement.',
     },
     traditional_knowledge: {
       label: 'Savoir traditionnel',
       short: 'Savoir traditionnel',
-      description: 'Pratique culturelle, usage ancestral ou transmission orale, distinct d’une preuve clinique démontrée.',
+      description:
+        'Pratique culturelle, usage ancestral ou transmission orale, distinct d’une preuve clinique démontrée.',
     },
     philosophical_reflection: {
       label: 'Réflexion philosophique',
       short: 'Philosophie',
-      description: 'Observation personnelle ou lecture existentielle inspirée par le monde végétal.',
+      description:
+        'Observation personnelle ou lecture existentielle inspirée par le monde végétal.',
     },
     spiritual_belief: {
       label: 'Croyance ou interprétation spirituelle',
       short: 'Spiritualité',
-      description: 'Sensibilité intérieure, symbolisme ou vision spirituelle relevant de la conviction personnelle.',
+      description:
+        'Sensibilité intérieure, symbolisme ou vision spirituelle relevant de la conviction personnelle.',
     },
   } as Record<EpistemicKind, { label: string; short: string; description: string }>,
   disclaimers: {
-    exampleBadge: 'Exemple à remplacer',
+    exampleBadge: 'Exemple',
+    aiImageCredit: 'Image d’illustration générée par IA',
     medicalTitle: 'Avertissement relatif aux usages médicinaux',
     medicalBody:
       'Les informations botaniques et traditionnelles présentées sur ce site ont une vocation culturelle, éducative et réflexive. Elles ne constituent ni un diagnostic, ni une prescription, ni un avis médical, et ne remplacent jamais la consultation d’un professionnel de santé qualifié.',
@@ -69,25 +74,21 @@ export const fr = {
   audio: {
     title: 'La Voix des Enseignantes Silencieuses',
     subtitle: 'Espace d’écoute exclusivement alimenté par Maurice BATCHO',
-    stageNote:
-      'L’enregistrement direct au microphone, le stockage des messages vocaux et l’autorisation de téléchargement par message seront activés à l’étape 4.',
+    comingSoon: 'Les premiers messages audio de Maurice BATCHO seront bientôt disponibles.',
   },
   newsletter: {
     title: 'Restons à l’écoute de la nature',
     description:
       'Lettre gratuite pour recevoir les nouveaux articles, les messages audio, les découvertes botaniques et les réflexions philosophiques.',
-    stageNote:
-      'Pour éviter toute fausse inscription, le formulaire d’abonnement avec confirmation par e-mail et lien de désabonnement sera relié à un véritable service d’envoi à l’étape 5.',
+    comingSoon: 'L’inscription à la newsletter sera bientôt disponible.',
   },
   cercle: {
     title: 'Le Cercle des Curieux',
     subtitle: 'Espace d’échange et de découvertes entre lecteurs',
-    stageNote:
-      'Les discussions publiques, la création de sujets et la modération avant publication seront mises en place à l’étape 3, une fois la base de données connectée à l’étape 2.',
+    comingSoon: 'Cet espace de discussion ouvrira bientôt.',
   },
   comments: {
     title: 'La Parole aux Lecteurs',
-    stageNote:
-      'L’espace de commentaires (avec pseudonyme libre ou compte lecteur, réponses, réactions, signalement et modération avant publication) sera activé à l’étape 3.',
+    comingSoon: 'Les commentaires des lecteurs seront bientôt disponibles.',
   },
 } as const;

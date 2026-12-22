@@ -2,6 +2,7 @@ import React from 'react';
 import { RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AppRoute } from '../types/editorial';
+import { routeToPath } from '../utils/routes';
 import { BrandMark } from './Icons';
 
 interface FooterProps {
@@ -10,8 +11,14 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate, bookmarkCount }) => {
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(target);
+  };
+
   return (
-    <footer className="bg-[#1F3D2B] text-[#FAF7F0] mt-20 md:mt-28">
+    <footer className="site-footer bg-[#1F3D2B] text-[#FAF7F0] mt-20 md:mt-28">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-20">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 pb-12 border-b border-[#E8DCC4]/20">
           {/* Identité */}
@@ -36,17 +43,20 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, bookmarkCount }) => 
           <div className="md:col-span-4">
             <h2 className="font-serif text-lg text-[#D6B866] mb-4">Les six rubriques</h2>
             <ul className="space-y-2.5 text-[14px] text-[#FAF7F0]/85">
-              {RUBRIQUES.map((r) => (
-                <li key={r.slug}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ view: 'rubrique', slug: r.slug })}
-                    className="hover:text-[#D6B866] transition-colors text-left cursor-pointer"
-                  >
-                    {r.number}. {r.title}
-                  </button>
-                </li>
-              ))}
+              {RUBRIQUES.map((r) => {
+                const target: AppRoute = { view: 'rubrique', slug: r.slug };
+                return (
+                  <li key={r.slug}>
+                    <a
+                      href={routeToPath(target)}
+                      onClick={(e) => handleLink(e, target)}
+                      className="hover:text-[#D6B866] transition-colors text-left"
+                    >
+                      {r.number}. {r.title}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
@@ -55,49 +65,49 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, bookmarkCount }) => 
             <h2 className="font-serif text-lg text-[#D6B866] mb-4">Explorer</h2>
             <ul className="space-y-2.5 text-[14px] text-[#FAF7F0]/85">
               <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ view: 'audio' })}
-                  className="hover:text-[#D6B866] transition-colors cursor-pointer"
+                <a
+                  href="/audio"
+                  onClick={(e) => handleLink(e, { view: 'audio' })}
+                  className="hover:text-[#D6B866] transition-colors"
                 >
                   La Voix des Enseignantes
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ view: 'cercle' })}
-                  className="hover:text-[#D6B866] transition-colors cursor-pointer"
+                <a
+                  href="/cercle"
+                  onClick={(e) => handleLink(e, { view: 'cercle' })}
+                  className="hover:text-[#D6B866] transition-colors"
                 >
                   Le Cercle des Curieux
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ view: 'auteur' })}
-                  className="hover:text-[#D6B866] transition-colors cursor-pointer"
+                <a
+                  href="/auteur"
+                  onClick={(e) => handleLink(e, { view: 'auteur' })}
+                  className="hover:text-[#D6B866] transition-colors"
                 >
                   À propos de Maurice BATCHO
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ view: 'favoris' })}
-                  className="hover:text-[#D6B866] transition-colors cursor-pointer"
+                <a
+                  href="/favoris"
+                  onClick={(e) => handleLink(e, { view: 'favoris' })}
+                  className="hover:text-[#D6B866] transition-colors"
                 >
                   Mes favoris ({bookmarkCount})
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ view: 'charte' })}
-                  className="hover:text-[#D6B866] transition-colors cursor-pointer"
+                <a
+                  href="/charte"
+                  onClick={(e) => handleLink(e, { view: 'charte' })}
+                  className="hover:text-[#D6B866] transition-colors"
                 >
                   Charte &amp; confidentialité
-                </button>
+                </a>
               </li>
             </ul>
           </div>

@@ -10,12 +10,12 @@ interface CerclePreviewViewProps {
 export const CerclePreviewView: React.FC<CerclePreviewViewProps> = ({ onNavigate }) => {
   const principles = [
     {
-      title: 'Ouverture & participation simple',
+      title: 'Ouverture et participation simple',
       body: 'Les lecteurs pourront lancer un sujet ou répondre avec un simple nom ou pseudonyme. L’adresse e-mail ne sera demandée qu’à ceux qui choisissent de créer un compte membre.',
     },
     {
       title: 'Modération bienveillante avant publication',
-      body: 'Chaque message est vérifié par l’administrateur avant d’apparaître. Si une modification mineure est apportée pour la lisibilité ou le respect, elle sera explicitement signalée.',
+      body: 'Chaque message est vérifié avant d’apparaître. Si une modification mineure est apportée pour la lisibilité ou le respect, elle est explicitement signalée.',
     },
     {
       title: 'Esprit d’écoute et rigueur',
@@ -23,12 +23,18 @@ export const CerclePreviewView: React.FC<CerclePreviewViewProps> = ({ onNavigate
     },
   ];
 
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(target);
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 space-y-12">
       <header className="space-y-5 pb-10 border-b border-[#E8DCC4]">
         <div className="inline-flex items-center gap-2 text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
           <MessageSquareText className="w-4 h-4 text-[#7F631F]" />
-          <span>Espace communautaire · Étape 3</span>
+          <span>Espace communautaire</span>
         </div>
         <h1 className="font-serif text-[38px] md:text-[52px] leading-[1.08] text-[#1F3D2B]">
           {fr.cercle.title}
@@ -41,12 +47,8 @@ export const CerclePreviewView: React.FC<CerclePreviewViewProps> = ({ onNavigate
       </header>
 
       <section className="p-6 sm:p-8 border border-[#E8DCC4] bg-[#F2EBD9]/50 space-y-3">
-        <h2 className="font-serif text-[25px] text-[#1F3D2B]">État actuel (étape 1)</h2>
-        <p className="text-[15px] text-[#1C241E] leading-[1.72]">{fr.cercle.stageNote}</p>
-        <p className="text-[13px] text-[#6B4A33]">
-          Aucune fausse conversation n’est affichée : l’espace s’ouvrira directement avec de vrais
-          échanges enregistrés en base de données sécurisée.
-        </p>
+        <h2 className="font-serif text-[25px] text-[#1F3D2B]">Bientôt disponible</h2>
+        <p className="text-[15px] text-[#1C241E] leading-[1.72]">{fr.cercle.comingSoon}</p>
       </section>
 
       <section className="divide-y divide-[#E8DCC4] border-t border-b border-[#E8DCC4]">
@@ -64,14 +66,14 @@ export const CerclePreviewView: React.FC<CerclePreviewViewProps> = ({ onNavigate
       </section>
 
       <div>
-        <button
-          type="button"
-          onClick={() => onNavigate({ view: 'rubriques' })}
-          className="inline-flex items-center gap-2.5 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] cursor-pointer"
+        <a
+          href="/rubriques"
+          onClick={(e) => handleLink(e, { view: 'rubriques' })}
+          className="inline-flex items-center gap-2.5 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33]"
         >
-          <span>Parcourir les rubriques en attendant l’ouverture</span>
+          <span>Parcourir les rubriques</span>
           <ArrowRight className="w-4 h-4" />
-        </button>
+        </a>
       </div>
     </div>
   );

@@ -1,5 +1,4 @@
 import React from 'react';
-import { PROJECT_STAGES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { EpistemicKind } from '../types/editorial';
 import { EpistemicTag } from '../components/EpistemicTag';
@@ -24,7 +23,7 @@ export const CharterView: React.FC = () => {
         </h1>
         <p className="text-[16px] text-[#4A544C] leading-[1.72]">
           Principes qui guident la publication des connaissances, la prudence sur les plantes
-          médicinales, le respect des données personnelles et le déploiement progressif du site.
+          médicinales et le respect des données personnelles des lecteurs.
         </p>
       </header>
 
@@ -68,50 +67,25 @@ export const CharterView: React.FC = () => {
         </h2>
         <div className="space-y-4 text-[15px] text-[#1C241E] leading-[1.75]">
           <p>
-            À cette première étape (prototype éditorial), aucune donnée personnelle n’est collectée,
-            vendue ni transmise à un serveur externe. Les seuls éléments conservés le sont
-            localement dans votre navigateur pour tester les favoris.
+            Ce site ne dépose aucun cookie publicitaire et ne vend aucune donnée personnelle. Les
+            articles ajoutés à vos favoris sont enregistrés uniquement localement dans votre
+            navigateur.
           </p>
           <p>
-            Lorsque les comptes membres, commentaires, audios et la newsletter seront activés aux
-            étapes suivantes, un consentement explicite, des règles de sécurité strictes côté base
-            de données et un lien simple de désabonnement seront mis en place.
+            <strong>Polices de caractères (Google Fonts) :</strong> pour afficher la typographie
+            éditoriale du magazine, votre navigateur télécharge les polices depuis les serveurs de
+            Google Fonts. Lors de ce chargement, Google reçoit techniquement votre adresse IP ainsi
+            que des informations standard liées au navigateur.
+          </p>
+          <p>
+            <strong>Images d’illustration :</strong> les visuels actuellement présentés portent la
+            mention « Image d’illustration générée par IA » et sont appelés à être remplacés
+            progressivement par des photographies authentiques.
           </p>
           <p className="text-[14px] text-[#6B4A33]">
-            Langue actuelle : français. La structure des textes est déjà centralisée pour faciliter
-            l’ajout ultérieur de l’anglais et d’autres langues.
+            Langue actuelle : français. L’architecture du site est préparée pour accueillir
+            l’anglais et d’autres langues.
           </p>
-        </div>
-      </section>
-
-      {/* Feuille de route en 5 étapes */}
-      <section className="space-y-6">
-        <h2 className="font-serif text-[30px] text-[#1F3D2B]">
-          Avancement de la construction (5 étapes)
-        </h2>
-        <div className="divide-y divide-[#E8DCC4] border-t border-b border-[#E8DCC4]">
-          {PROJECT_STAGES.map((stage) => (
-            <div key={stage.number} className="py-5 grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <div className="sm:col-span-2 text-[13px] font-semibold tabular-nums text-[#7F631F]">
-                Étape {stage.number}
-              </div>
-              <div className="sm:col-span-7 space-y-1">
-                <h3 className="font-serif text-[22px] text-[#1F3D2B] leading-snug">
-                  {stage.title}
-                </h3>
-                <p className="text-[14px] text-[#4A544C] leading-relaxed">{stage.summary}</p>
-              </div>
-              <div className="sm:col-span-3 sm:text-right text-[12px] font-medium">
-                {stage.status === 'active' ? (
-                  <span className="text-[#1F3D2B] border border-[#1F3D2B]/35 px-2.5 py-1 inline-block">
-                    En cours de test
-                  </span>
-                ) : (
-                  <span className="text-[#6B4A33]">À venir</span>
-                )}
-              </div>
-            </div>
-          ))}
         </div>
       </section>
     </div>

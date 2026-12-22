@@ -29,7 +29,8 @@ export type AppRoute =
   | { view: 'audio' }
   | { view: 'cercle' }
   | { view: 'favoris' }
-  | { view: 'charte' };
+  | { view: 'charte' }
+  | { view: 'not-found'; kind: 'article' | 'page' };
 
 export interface Rubrique {
   slug: RubriqueSlug;
@@ -41,6 +42,7 @@ export interface Rubrique {
   themes: string[];
   image?: string;
   imageAlt: string;
+  isAiGenerated?: boolean;
   isTypographicPlate?: boolean;
 }
 
@@ -82,6 +84,7 @@ export interface Article {
   keywords: string[];
   image?: string;
   imageAlt: string;
+  isAiGenerated?: boolean;
   sections: ArticleSection[];
   references: ReferenceSlot[];
   relatedLinks: { label: string; note: string }[];
@@ -103,13 +106,6 @@ export interface LibrarySlot {
   description: string;
   statusNote: string;
   isExample: boolean;
-}
-
-export interface ProjectStage {
-  number: number;
-  title: string;
-  summary: string;
-  status: 'active' | 'upcoming';
 }
 
 export interface LocalAudioTrack {

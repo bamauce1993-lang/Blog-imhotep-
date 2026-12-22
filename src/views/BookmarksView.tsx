@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Bookmark, Trash2 } from 'lucide-react';
 import { EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
 import type { AppRoute } from '../types/editorial';
+import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
 
@@ -18,6 +19,12 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
 }) => {
   const savedArticles = EXAMPLE_ARTICLES.filter((a) => bookmarks.includes(a.id));
 
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(target);
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 space-y-10">
       <header className="space-y-3 pb-8 border-b border-[#E8DCC4]">
@@ -28,9 +35,8 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
           Mes favoris
         </h1>
         <p className="text-[15px] text-[#4A544C] leading-relaxed">
-          À l’étape 1, vos articles enregistrés sont conservés localement dans ce navigateur. À
-          l’étape 2, ils seront liés aux comptes membres pour être retrouvés sur tous vos
-          appareils.
+          Vos articles enregistrés sont conservés localement dans ce navigateur. La synchronisation
+          avec un compte lecteur sera bientôt disponible.
         </p>
       </header>
 
@@ -44,52 +50,55 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
             Cliquez sur « Favori » sur un article pour le retrouver ici lors de votre prochaine
             visite.
           </p>
-          <button
-            type="button"
-            onClick={() => onNavigate({ view: 'home' })}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1F3D2B] text-[#FAF7F0] text-[13px] font-medium hover:bg-[#152A1D] transition-colors cursor-pointer"
+          <a
+            href="/"
+            onClick={(e) => handleLink(e, { view: 'home' })}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1F3D2B] text-[#FAF7F0] text-[13px] font-medium hover:bg-[#152A1D] transition-colors"
           >
             <span>Découvrir les articles</span>
             <ArrowRight className="w-4 h-4" />
-          </button>
+          </a>
         </div>
       ) : (
         <div className="divide-y divide-[#E8DCC4] border-b border-[#E8DCC4]">
-          {savedArticles.map((article) => (
-            <div
-              key={article.id}
-              className="py-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4"
-            >
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-[#4A544C]">
-                  <span className="text-[#6B4A33] font-medium">
-                    {RUBRIQUES.find((r) => r.slug === article.rubrique)?.title}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatFrenchDate(article.publishedAt)}</span>
+          {savedArticles.map((article) => {
+            const target: AppRoute = { view: 'article', slug: article.slug };
+            return (
+              <div
+                key={article.id}
+                className="py-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-[#4A544C]">
+                    <span className="text-[#6B4A33] font-medium">
+                      {RUBRIQUES.find((r) => r.slug === article.rubrique)?.title}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatFrenchDate(article.publishedAt)}</span>
+                  </div>
+                  <a
+                    href={routeToPath(target)}
+                    onClick={(e) => handleLink(e, target)}
+                    className="text-left group block"
+                  >
+                    <h2 className="font-serif text-[26px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                      {article.title}
+                    </h2>
+                  </a>
+                  <EpistemicTag kind={article.primaryTag} compact />
                 </div>
+
                 <button
                   type="button"
-                  onClick={() => onNavigate({ view: 'article', slug: article.slug })}
-                  className="text-left group cursor-pointer"
+                  onClick={() => onToggleBookmark(article.id)}
+                  className="inline-flex items-center gap-1.5 text-[12px] text-[#6B4A33] hover:text-[#1F3D2B] shrink-0 self-start pt-1 cursor-pointer"
                 >
-                  <h2 className="font-serif text-[26px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                    {article.title}
-                  </h2>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Retirer</span>
                 </button>
-                <EpistemicTag kind={article.primaryTag} compact />
               </div>
-
-              <button
-                type="button"
-                onClick={() => onToggleBookmark(article.id)}
-                className="inline-flex items-center gap-1.5 text-[12px] text-[#6B4A33] hover:text-[#1F3D2B] shrink-0 self-start pt-1 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Retirer</span>
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

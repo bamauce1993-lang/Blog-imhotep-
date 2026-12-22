@@ -3,6 +3,7 @@ import { ArrowRight, Search, X } from 'lucide-react';
 import { AUDIO_SUBCATEGORIES, EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AppRoute } from '../types/editorial';
+import { normalizeForSearch, routeToPath } from '../utils/routes';
 import { EpistemicTag } from './EpistemicTag';
 
 interface SearchOverlayProps {
@@ -32,7 +33,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  const normalized = query.trim().toLowerCase();
+  const normalized = normalizeForSearch(query);
 
   const results = useMemo(() => {
     if (!normalized) {
@@ -44,27 +45,27 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
     }
 
     const articles = EXAMPLE_ARTICLES.filter((a) => {
-      const haystack = [
-        a.title,
-        a.subtitle,
-        a.introduction,
-        a.keywords.join(' '),
-        a.tags.map((t) => fr.epistemicLabels[t].label).join(' '),
-        a.sections.map((s) => `${s.heading} ${s.paragraphs.join(' ')}`).join(' '),
-      ]
-        .join(' ')
-        .toLowerCase();
+      const haystack = normalizeForSearch(
+        [
+          a.title,
+          a.subtitle,
+          a.introduction,
+          a.keywords.join(' '),
+          a.tags.map((t) => fr.epistemicLabels[t].label).join(' '),
+          a.sections.map((s) => `${s.heading} ${s.paragraphs.join(' ')}`).join(' '),
+        ].join(' ')
+      );
       return haystack.includes(normalized);
     });
 
     const rubriques = RUBRIQUES.filter((r) =>
-      `${r.title} ${r.subtitle} ${r.description} ${r.themes.join(' ')}`
-        .toLowerCase()
-        .includes(normalized)
+      normalizeForSearch(`${r.title} ${r.subtitle} ${r.description} ${r.themes.join(' ')}`).includes(
+        normalized
+      )
     );
 
     const audio = AUDIO_SUBCATEGORIES.filter((s) =>
-      `${s.title} ${s.description}`.toLowerCase().includes(normalized)
+      normalizeForSearch(`${s.title} ${s.description}`).includes(normalized)
     );
 
     return { articles, rubriques, audio };
@@ -75,14 +76,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
   const totalMatches =
     results.articles.length + results.rubriques.length + results.audio.length;
 
-  const go = (target: AppRoute) => {
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
     onClose();
     onNavigate(target);
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#152A1D]/65 backdrop-blur-xs flex items-start justify-center p-4 sm:pt-20 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#152A1D]/70 flex items-start justify-center p-4 sm:pt-20 overflow-y-auto no-print"
       role="dialog"
       aria-modal="true"
       aria-label="Recherche dans Les Enseignantes Silencieuses"
@@ -115,7 +118,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
           {normalized && totalMatches === 0 ? (
             <p className="text-[15px] text-[#4A544C] py-6 text-center">
               Aucun résultat pour « {query} ». Essayez un mot comme <em>baobab</em>,{' '}
-              <em>moringa</em>, <em>racines</em> ou <em>philosophie</em>.
+              <em>moringa</em>, <em>rosee</em> ou <em>philosophie</em>.
             </p>
           ) : (
             <>
@@ -125,25 +128,28 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
                     {normalized ? `Articles (${results.articles.length})` : 'Exemples d’articles récents'}
                   </h3>
                   <div className="divide-y divide-[#E8DCC4]">
-                    {results.articles.map((article) => (
-                      <button
-                        key={article.id}
-                        type="button"
-                        onClick={() => go({ view: 'article', slug: article.slug })}
-                        className="w-full py-3.5 text-left group flex items-start justify-between gap-4 cursor-pointer"
-                      >
-                        <div className="space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#4A544C]">
-                            <EpistemicTag kind={article.primaryTag} compact />
-                            {article.isExample && <span>· Exemple</span>}
+                    {results.articles.map((article) => {
+                      const target: AppRoute = { view: 'article', slug: article.slug };
+                      return (
+                        <a
+                          key={article.id}
+                          href={routeToPath(target)}
+                          onClick={(e) => handleLink(e, target)}
+                          className="w-full py-3.5 text-left group flex items-start justify-between gap-4"
+                        >
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#4A544C]">
+                              <EpistemicTag kind={article.primaryTag} compact />
+                              {article.isExample && <span>· Exemple</span>}
+                            </div>
+                            <p className="font-serif text-[20px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                              {article.title}
+                            </p>
                           </div>
-                          <p className="font-serif text-[20px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                            {article.title}
-                          </p>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-[#B8963E] mt-2 shrink-0 transition-transform group-hover:translate-x-1" />
-                      </button>
-                    ))}
+                          <ArrowRight className="w-4 h-4 text-[#B8963E] mt-2 shrink-0 transition-transform group-hover:translate-x-1" />
+                        </a>
+                      );
+                    })}
                   </div>
                 </section>
               )}
@@ -154,21 +160,24 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
                     Rubriques
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {results.rubriques.map((rub) => (
-                      <button
-                        key={rub.slug}
-                        type="button"
-                        onClick={() => go({ view: 'rubrique', slug: rub.slug })}
-                        className="px-3.5 py-3 border border-[#E8DCC4] hover:border-[#1F3D2B]/45 bg-[#FAF7F0] text-left transition-colors cursor-pointer"
-                      >
-                        <p className="font-serif text-[18px] text-[#1F3D2B]">
-                          {rub.number}. {rub.title}
-                        </p>
-                        <p className="text-[12px] text-[#4A544C] line-clamp-1 mt-0.5">
-                          {rub.subtitle}
-                        </p>
-                      </button>
-                    ))}
+                    {results.rubriques.map((rub) => {
+                      const target: AppRoute = { view: 'rubrique', slug: rub.slug };
+                      return (
+                        <a
+                          key={rub.slug}
+                          href={routeToPath(target)}
+                          onClick={(e) => handleLink(e, target)}
+                          className="px-3.5 py-3 border border-[#E8DCC4] hover:border-[#1F3D2B]/45 bg-[#FAF7F0] text-left transition-colors"
+                        >
+                          <p className="font-serif text-[18px] text-[#1F3D2B]">
+                            {rub.number}. {rub.title}
+                          </p>
+                          <p className="text-[12px] text-[#4A544C] line-clamp-1 mt-0.5">
+                            {rub.subtitle}
+                          </p>
+                        </a>
+                      );
+                    })}
                   </div>
                 </section>
               )}
@@ -180,17 +189,17 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onN
                   </h3>
                   <div className="divide-y divide-[#E8DCC4]">
                     {results.audio.map((sub) => (
-                      <button
+                      <a
                         key={sub.slug}
-                        type="button"
-                        onClick={() => go({ view: 'audio' })}
-                        className="w-full py-2.5 text-left flex items-center justify-between gap-4 hover:text-[#1F3D2B] cursor-pointer"
+                        href="/audio"
+                        onClick={(e) => handleLink(e, { view: 'audio' })}
+                        className="w-full py-2.5 text-left flex items-center justify-between gap-4 hover:text-[#1F3D2B]"
                       >
                         <span className="font-serif text-[18px] text-[#1F3D2B]">{sub.title}</span>
                         <span className="text-[12px] text-[#7F631F] whitespace-nowrap">
                           Espace audio
                         </span>
-                      </button>
+                      </a>
                     ))}
                   </div>
                 </section>

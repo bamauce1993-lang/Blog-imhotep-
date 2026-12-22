@@ -13,6 +13,7 @@ import {
 import { EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
 import { fr } from '../i18n/fr';
 import type { AppRoute } from '../types/editorial';
+import { routeToPath } from '../utils/routes';
 import { formatFrenchDate } from '../utils/storage';
 import { EpistemicTag } from '../components/EpistemicTag';
 import { BaobabAdaptationDiagram, LeafVenationDiagram } from '../components/Icons';
@@ -38,10 +39,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
   const [progress, setProgress] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  const article = EXAMPLE_ARTICLES.find((a) => a.slug === slug) || EXAMPLE_ARTICLES[0];
-  const rubrique = RUBRIQUES.find((r) => r.slug === article.rubrique);
-  const related = EXAMPLE_ARTICLES.filter((a) => a.id !== article.id).slice(0, 2);
-  const saved = bookmarks.includes(article.id);
+  const article = EXAMPLE_ARTICLES.find((a) => a.slug === slug);
 
   useEffect(() => {
     const onScroll = () => {
@@ -56,6 +54,47 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
   }, [slug]);
+
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(target);
+  };
+
+  if (!article) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 text-center space-y-6">
+        <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">Erreur 404</p>
+        <h1 className="font-serif text-[40px] sm:text-[48px] leading-tight text-[#1F3D2B]">
+          Article introuvable
+        </h1>
+        <p className="text-[16px] text-[#4A544C] leading-relaxed max-w-lg mx-auto">
+          L’article que vous recherchez n’existe pas ou son adresse a été modifiée.
+        </p>
+        <div className="pt-2 flex flex-wrap justify-center gap-4">
+          <a
+            href="/"
+            onClick={(e) => handleLink(e, { view: 'home' })}
+            className="inline-flex items-center gap-2 px-6 py-3 bg-[#1F3D2B] text-[#FAF7F0] text-[13px] font-medium hover:bg-[#152A1D] transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Retour à l’accueil</span>
+          </a>
+          <a
+            href="/rubriques"
+            onClick={(e) => handleLink(e, { view: 'rubriques' })}
+            className="inline-flex items-center gap-2 px-6 py-3 border border-[#1F3D2B]/30 text-[#1F3D2B] text-[13px] font-medium hover:border-[#1F3D2B] transition-colors"
+          >
+            <span>Parcourir les rubriques</span>
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  const rubrique = RUBRIQUES.find((r) => r.slug === article.rubrique);
+  const related = EXAMPLE_ARTICLES.filter((a) => a.id !== article.id).slice(0, 2);
+  const saved = bookmarks.includes(article.id);
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
   const shareText = `${article.title} — ${fr.site.name}`;
@@ -89,18 +128,19 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 md:pt-14 pb-12">
         {/* Fil de retour */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 no-print">
-          <button
-            type="button"
-            onClick={() =>
-              rubrique
-                ? onNavigate({ view: 'rubrique', slug: rubrique.slug })
-                : onNavigate({ view: 'rubriques' })
+          <a
+            href={rubrique ? routeToPath({ view: 'rubrique', slug: rubrique.slug }) : '/rubriques'}
+            onClick={(e) =>
+              handleLink(
+                e,
+                rubrique ? { view: 'rubrique', slug: rubrique.slug } : { view: 'rubriques' }
+              )
             }
-            className="inline-flex items-center gap-2 text-[13px] font-medium text-[#6B4A33] hover:text-[#1F3D2B] cursor-pointer"
+            className="inline-flex items-center gap-2 text-[13px] font-medium text-[#6B4A33] hover:text-[#1F3D2B]"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{rubrique ? rubrique.title : 'Rubriques'}</span>
-          </button>
+          </a>
 
           {article.isExample && (
             <span className="text-[12px] text-[#7F631F] font-medium border border-[#B8963E]/50 px-2.5 py-1">
@@ -109,7 +149,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
           )}
         </div>
 
-        {/* En-tête éditorial */}
+        {/* En-tête de l'article (visible à l'impression !) */}
         <header className="space-y-6 pb-8 border-b border-[#E8DCC4]">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[#4A544C]">
             <span className="text-[#6B4A33] font-medium">{rubrique?.title}</span>
@@ -135,7 +175,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
             ))}
           </div>
 
-          {/* Actions de lecture réelles */}
+          {/* Actions de lecture */}
           <div className="pt-4 flex flex-wrap items-center gap-3 no-print">
             <button
               type="button"
@@ -159,7 +199,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
               <span>Imprimer</span>
             </button>
 
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex items-center gap-2 sm:ml-auto flex-wrap">
               <span className="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-[#4A544C] mr-1">
                 <Share2 className="w-3.5 h-3.5" />
                 Partager :
@@ -200,7 +240,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
           </div>
         </header>
 
-        {/* Image principale avec aperçu de remplacement local */}
+        {/* Image principale */}
         <figure className="my-10 space-y-2.5">
           <div className="relative aspect-[16/9] overflow-hidden bg-[#E8DCC4]/40">
             <ResilientImage
@@ -210,30 +250,33 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
               fallbackTitle={article.title}
               priority
             />
-            <label
-              className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#152A1D]/80 hover:bg-[#152A1D] text-[#FAF7F0] text-[12px] cursor-pointer no-print"
-              title="Tester une autre image en aperçu local"
-            >
-              <ImagePlus className="w-3.5 h-3.5 text-[#D6B866]" />
-              <span>Remplacer (aperçu)</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) onOverrideImage(article.id, file);
-                }}
-              />
-            </label>
+            {import.meta.env.DEV && (
+              <label
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#152A1D]/90 hover:bg-[#152A1D] text-[#FAF7F0] text-[12px] cursor-pointer no-print"
+                title="Mode développement : tester une image locale"
+              >
+                <ImagePlus className="w-3.5 h-3.5 text-[#D6B866]" />
+                <span>Tester une image</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) onOverrideImage(article.id, file);
+                  }}
+                />
+              </label>
+            )}
           </div>
           <figcaption className="font-serif italic text-[14px] text-[#4A544C]">
-            Photographie d’illustration — {article.imageAlt}. Remplaçable depuis votre tableau de
-            bord (étape 2).
+            {article.isAiGenerated && !imageOverrides[article.id]
+              ? `${fr.disclaimers.aiImageCredit} — ${article.imageAlt}.`
+              : article.imageAlt}
           </figcaption>
         </figure>
 
-        {/* Corps éditorial : colonne confortable de 65-72 caractères */}
+        {/* Corps éditorial */}
         <div className="max-w-[68ch] mx-auto space-y-10">
           <p className="editorial-dropcap text-[17px] leading-[1.82] text-[#1C241E]">
             {article.introduction}
@@ -293,7 +336,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
             {article.keywords.join(' · ')}
           </div>
 
-          {/* Références bibliographiques (zéro citation inventée) */}
+          {/* Références bibliographiques */}
           <section className="pt-8 border-t border-[#E8DCC4] space-y-4">
             <h2 className="font-serif text-[26px] text-[#1F3D2B]">
               Références bibliographiques et sources
@@ -310,31 +353,13 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
             </ul>
           </section>
 
-          {/* Liens complémentaires */}
-          {article.relatedLinks.length > 0 && (
-            <section className="space-y-2.5">
-              <h2 className="font-serif text-[22px] text-[#1F3D2B]">Liens complémentaires</h2>
-              <ul className="space-y-1.5 text-[14px] text-[#4A544C]">
-                {article.relatedLinks.map((lnk, lIdx) => (
-                  <li key={lIdx}>
-                    <span className="font-medium text-[#1C241E]">{lnk.label}</span> — {lnk.note}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Ancrage La Parole aux Lecteurs (Étape 3) */}
+          {/* La Parole aux Lecteurs */}
           <section className="mt-12 p-6 sm:p-8 border border-[#E8DCC4] bg-[#F2EBD9]/50 space-y-3 no-print">
             <div className="flex items-center gap-2.5 text-[#1F3D2B]">
               <MessageSquareText className="w-5 h-5 text-[#7F631F]" />
               <h2 className="font-serif text-[26px]">{fr.comments.title}</h2>
             </div>
-            <p className="text-[15px] text-[#4A544C] leading-[1.7]">{fr.comments.stageNote}</p>
-            <p className="text-[13px] text-[#6B4A33]">
-              Aucun commentaire fictif n’est affiché afin de garantir l’authenticité de votre
-              espace lecteur.
-            </p>
+            <p className="text-[15px] text-[#4A544C] leading-[1.7]">{fr.comments.comingSoon}</p>
           </section>
         </div>
 
@@ -342,25 +367,28 @@ export const ArticleView: React.FC<ArticleViewProps> = ({
         <section className="mt-16 pt-12 border-t border-[#E8DCC4] no-print">
           <h2 className="font-serif text-[28px] text-[#1F3D2B] mb-8">Poursuivre la lecture</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-            {related.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate({ view: 'article', slug: item.slug })}
-                className="text-left group space-y-2.5 cursor-pointer"
-              >
-                <p className="text-[12px] text-[#6B4A33]">
-                  {RUBRIQUES.find((r) => r.slug === item.rubrique)?.title} · Exemple
-                </p>
-                <h3 className="font-serif text-[24px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
-                  {item.title}
-                </h3>
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#7F631F]">
-                  <span>Lire</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                </span>
-              </button>
-            ))}
+            {related.map((item) => {
+              const target: AppRoute = { view: 'article', slug: item.slug };
+              return (
+                <a
+                  key={item.id}
+                  href={routeToPath(target)}
+                  onClick={(e) => handleLink(e, target)}
+                  className="text-left group space-y-2.5 block"
+                >
+                  <p className="text-[12px] text-[#6B4A33]">
+                    {RUBRIQUES.find((r) => r.slug === item.rubrique)?.title} · Exemple
+                  </p>
+                  <h3 className="font-serif text-[24px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                    {item.title}
+                  </h3>
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#7F631F]">
+                    <span>Lire</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+                  </span>
+                </a>
+              );
+            })}
           </div>
         </section>
       </div>
