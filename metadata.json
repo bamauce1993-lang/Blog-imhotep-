@@ -1,0 +1,6 @@
+{
+  "name": "Les Enseignantes Silencieuses",
+  "description": "Magazine numérique international et bibliothèque vivante du savoir, fondée par Maurice BATCHO. La nature enseigne. L'homme apprend à écouter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

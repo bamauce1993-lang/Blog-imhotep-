@@ -1,0 +1,204 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Search, X } from 'lucide-react';
+import { AUDIO_SUBCATEGORIES, EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
+import { fr } from '../i18n/fr';
+import type { AppRoute } from '../types/editorial';
+import { EpistemicTag } from './EpistemicTag';
+
+interface SearchOverlayProps {
+  open: boolean;
+  onClose: () => void;
+  onNavigate: (route: AppRoute) => void;
+}
+
+export const SearchOverlay: React.FC<SearchOverlayProps> = ({ open, onClose, onNavigate }) => {
+  const [query, setQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      const timer = setTimeout(() => inputRef.current?.focus(), 60);
+      return () => clearTimeout(timer);
+    }
+    setQuery('');
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  const normalized = query.trim().toLowerCase();
+
+  const results = useMemo(() => {
+    if (!normalized) {
+      return {
+        articles: EXAMPLE_ARTICLES.slice(0, 3),
+        rubriques: RUBRIQUES,
+        audio: AUDIO_SUBCATEGORIES.slice(0, 2),
+      };
+    }
+
+    const articles = EXAMPLE_ARTICLES.filter((a) => {
+      const haystack = [
+        a.title,
+        a.subtitle,
+        a.introduction,
+        a.keywords.join(' '),
+        a.tags.map((t) => fr.epistemicLabels[t].label).join(' '),
+        a.sections.map((s) => `${s.heading} ${s.paragraphs.join(' ')}`).join(' '),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(normalized);
+    });
+
+    const rubriques = RUBRIQUES.filter((r) =>
+      `${r.title} ${r.subtitle} ${r.description} ${r.themes.join(' ')}`
+        .toLowerCase()
+        .includes(normalized)
+    );
+
+    const audio = AUDIO_SUBCATEGORIES.filter((s) =>
+      `${s.title} ${s.description}`.toLowerCase().includes(normalized)
+    );
+
+    return { articles, rubriques, audio };
+  }, [normalized]);
+
+  if (!open) return null;
+
+  const totalMatches =
+    results.articles.length + results.rubriques.length + results.audio.length;
+
+  const go = (target: AppRoute) => {
+    onClose();
+    onNavigate(target);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#152A1D]/65 backdrop-blur-xs flex items-start justify-center p-4 sm:pt-20 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Recherche dans Les Enseignantes Silencieuses"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-2xl bg-[#FAF7F0] border border-[#E8DCC4] shadow-xl">
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-[#E8DCC4]">
+          <Search className="w-5 h-5 text-[#1F3D2B] shrink-0" strokeWidth={1.75} />
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={fr.nav.searchPlaceholder}
+            className="w-full bg-transparent text-[16px] text-[#1C241E] placeholder:text-[#4A544C]/70 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer la recherche"
+            className="p-2 text-[#4A544C] hover:text-[#1F3D2B] transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" strokeWidth={1.75} />
+          </button>
+        </div>
+
+        <div className="p-5 sm:p-6 max-h-[70vh] overflow-y-auto space-y-7">
+          {normalized && totalMatches === 0 ? (
+            <p className="text-[15px] text-[#4A544C] py-6 text-center">
+              Aucun résultat pour « {query} ». Essayez un mot comme <em>baobab</em>,{' '}
+              <em>moringa</em>, <em>racines</em> ou <em>philosophie</em>.
+            </p>
+          ) : (
+            <>
+              {results.articles.length > 0 && (
+                <section>
+                  <h3 className="text-[12px] font-semibold tracking-[0.08em] uppercase text-[#6B4A33] mb-3">
+                    {normalized ? `Articles (${results.articles.length})` : 'Exemples d’articles récents'}
+                  </h3>
+                  <div className="divide-y divide-[#E8DCC4]">
+                    {results.articles.map((article) => (
+                      <button
+                        key={article.id}
+                        type="button"
+                        onClick={() => go({ view: 'article', slug: article.slug })}
+                        className="w-full py-3.5 text-left group flex items-start justify-between gap-4 cursor-pointer"
+                      >
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#4A544C]">
+                            <EpistemicTag kind={article.primaryTag} compact />
+                            {article.isExample && <span>· Exemple</span>}
+                          </div>
+                          <p className="font-serif text-[20px] leading-snug text-[#1F3D2B] group-hover:text-[#6B4A33] transition-colors">
+                            {article.title}
+                          </p>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-[#B8963E] mt-2 shrink-0 transition-transform group-hover:translate-x-1" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {results.rubriques.length > 0 && (
+                <section>
+                  <h3 className="text-[12px] font-semibold tracking-[0.08em] uppercase text-[#6B4A33] mb-3">
+                    Rubriques
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {results.rubriques.map((rub) => (
+                      <button
+                        key={rub.slug}
+                        type="button"
+                        onClick={() => go({ view: 'rubrique', slug: rub.slug })}
+                        className="px-3.5 py-3 border border-[#E8DCC4] hover:border-[#1F3D2B]/45 bg-[#FAF7F0] text-left transition-colors cursor-pointer"
+                      >
+                        <p className="font-serif text-[18px] text-[#1F3D2B]">
+                          {rub.number}. {rub.title}
+                        </p>
+                        <p className="text-[12px] text-[#4A544C] line-clamp-1 mt-0.5">
+                          {rub.subtitle}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {results.audio.length > 0 && (
+                <section>
+                  <h3 className="text-[12px] font-semibold tracking-[0.08em] uppercase text-[#6B4A33] mb-3">
+                    La Voix des Enseignantes Silencieuses
+                  </h3>
+                  <div className="divide-y divide-[#E8DCC4]">
+                    {results.audio.map((sub) => (
+                      <button
+                        key={sub.slug}
+                        type="button"
+                        onClick={() => go({ view: 'audio' })}
+                        className="w-full py-2.5 text-left flex items-center justify-between gap-4 hover:text-[#1F3D2B] cursor-pointer"
+                      >
+                        <span className="font-serif text-[18px] text-[#1F3D2B]">{sub.title}</span>
+                        <span className="text-[12px] text-[#7F631F] whitespace-nowrap">
+                          Espace audio
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

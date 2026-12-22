@@ -1,0 +1,93 @@
+import React from 'react';
+import { ArrowRight } from 'lucide-react';
+import { EXAMPLE_ARTICLES, RUBRIQUES } from '../data/editorialContent';
+import type { AppRoute } from '../types/editorial';
+import { LibraryPlateGraphic } from '../components/Icons';
+import { ResilientImage } from '../components/ResilientImage';
+
+interface RubriquesIndexViewProps {
+  onNavigate: (route: AppRoute) => void;
+  imageOverrides: Record<string, string>;
+}
+
+export const RubriquesIndexView: React.FC<RubriquesIndexViewProps> = ({
+  onNavigate,
+  imageOverrides,
+}) => {
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 space-y-14">
+      <header className="max-w-3xl space-y-4 pb-8 border-b border-[#E8DCC4]">
+        <p className="text-[12px] tracking-[0.14em] uppercase text-[#6B4A33]">
+          Bibliothèque thématique
+        </p>
+        <h1 className="font-serif text-[38px] md:text-[52px] leading-[1.08] text-[#1F3D2B]">
+          Les six rubriques
+        </h1>
+        <p className="text-[16px] text-[#4A544C] leading-[1.72]">
+          Chaque rubrique rassemble des textes classés avec clarté entre observations scientifiques,
+          savoirs traditionnels, réflexions philosophiques et approches contemplatives.
+        </p>
+      </header>
+
+      <div className="divide-y divide-[#E8DCC4]">
+        {RUBRIQUES.map((rub) => {
+          const count = EXAMPLE_ARTICLES.filter((a) => a.rubrique === rub.slug).length;
+          return (
+            <article
+              key={rub.slug}
+              className="py-10 md:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+            >
+              <div
+                className="lg:col-span-5 aspect-[4/3] overflow-hidden bg-[#E8DCC4]/40 cursor-pointer group"
+                onClick={() => onNavigate({ view: 'rubrique', slug: rub.slug })}
+              >
+                {rub.isTypographicPlate ? (
+                  <LibraryPlateGraphic className="transition-transform duration-500 group-hover:scale-[1.02]" />
+                ) : (
+                  <ResilientImage
+                    src={imageOverrides[`rubrique-${rub.slug}`] || rub.image}
+                    alt={rub.imageAlt}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                    fallbackTitle={rub.title}
+                  />
+                )}
+              </div>
+
+              <div className="lg:col-span-7 space-y-4">
+                <div className="flex items-center gap-2 text-[12px] text-[#6B4A33]">
+                  <span className="font-semibold tabular-nums text-[#7F631F]">{rub.number}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {count} {count > 1 ? 'exemples publiés' : 'exemple publié'}
+                  </span>
+                </div>
+
+                <h2 className="font-serif text-[30px] md:text-[36px] leading-tight text-[#1F3D2B]">
+                  {rub.title}
+                </h2>
+                <p className="text-[15px] text-[#4A544C] leading-[1.72] max-w-2xl">
+                  {rub.description}
+                </p>
+
+                <p className="text-[13px] text-[#6B4A33]">
+                  {rub.themes.join(' · ')}
+                </p>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate({ view: 'rubrique', slug: rub.slug })}
+                    className="inline-flex items-center gap-2.5 text-[14px] font-semibold text-[#1F3D2B] border-b border-[#B8963E] pb-1 hover:text-[#6B4A33] transition-colors cursor-pointer"
+                  >
+                    <span>Explorer la rubrique</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
